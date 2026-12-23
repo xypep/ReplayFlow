@@ -25,7 +25,7 @@ internal sealed class TrayApp : ApplicationContext
 
     private AppSettings _settings;
     private ReplayBuffer? _buffer;
-    private string? _lastClip;
+    private string? _notifiedClip; // Clip the visible balloon is about, if any.
     private bool _paused;
     private bool _hasRecorded;
     private bool _isTransitioning;
@@ -43,6 +43,7 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.AddRange([
             _statusItem, new ToolStripSeparator(),
             _saveMenu, _pauseItem,
+            new ToolStripMenuItem("Edit clip...", null, (_, _) => Program.StartEditor(null)),
             new ToolStripMenuItem("Open clip folder", null, (_, _) => OpenClipFolder()),
             _settingsItem, new ToolStripSeparator(),
             new ToolStripMenuItem("Exit", null, async (_, _) => await ExitAsync()),
@@ -50,7 +51,7 @@ internal sealed class TrayApp : ApplicationContext
 
         _tray = new NotifyIcon { Icon = _idleIcon, Text = "ReplayClip", ContextMenuStrip = menu, Visible = true };
         _tray.DoubleClick += (_, _) => OpenClipFolder();
-        _tray.BalloonTipClicked += (_, _) => ShowLastClip();
+        _tray.BalloonTipClicked += (_, _) => EditNotifiedClip();
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
         ApplyHotkeys();
@@ -106,9 +107,9 @@ internal sealed class TrayApp : ApplicationContext
         SystemSounds.Asterisk.Play(); // Immediate feedback, balloons are hidden while a game is in fullscreen.
         try
         {
-            _lastClip = await buffer.SaveClipAsync(
+            string clip = await buffer.SaveClipAsync(
                 TimeSpan.FromSeconds(seconds), _settings.ClipFolder, _settings.SeparateAudioTracks);
-            Notify("Clip saved", Path.GetFileName(_lastClip), ToolTipIcon.Info);
+            Notify("Clip saved", $"{Path.GetFileName(clip)}\nClick to trim it.", ToolTipIcon.Info, clip);
         }
         catch (Exception e) when (e is ClipException or IOException or UnauthorizedAccessException
                                       or System.ComponentModel.Win32Exception)
@@ -248,13 +249,16 @@ internal sealed class TrayApp : ApplicationContext
         Process.Start(new ProcessStartInfo(_settings.ClipFolder) { UseShellExecute = true })?.Dispose();
     }
 
-    private void ShowLastClip()
+    private void EditNotifiedClip()
     {
-        if (File.Exists(_lastClip)) Process.Start("explorer.exe", $"/select,\"{_lastClip}\"")?.Dispose();
+        if (File.Exists(_notifiedClip)) Program.StartEditor(_notifiedClip);
     }
 
-    private void Notify(string title, string text, ToolTipIcon icon) =>
+    private void Notify(string title, string text, ToolTipIcon icon, string? clip = null)
+    {
+        _notifiedClip = clip;
         _tray.ShowBalloonTip(5000, title, string.IsNullOrWhiteSpace(text) ? title : text, icon);
+    }
 
     private static string FormatDuration(int seconds) =>
         seconds % 60 == 0 ? $"{seconds / 60} min" : $"{seconds} s";
