@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
-using System.Media;
 using Microsoft.Win32;
 using Replayflow.Core;
 
@@ -171,15 +170,16 @@ internal sealed class TrayApp : ApplicationContext
 
     private async Task SaveClipAndNotifyAsync(int seconds)
     {
-        SystemSounds.Asterisk.Play(); // Immediate feedback, balloons are hidden while a game is in fullscreen.
+        Chime.Play(_settings.Sound, isSuccess: true); // Immediate feedback, messages are hidden while a game is in fullscreen.
         try
         {
             string clip = await SaveClipAsync(seconds);
-            Notify("Clip saved", $"{Path.GetFileName(clip)}\nClick to trim it.", ToolTipIcon.Info, clip);
+            if (_settings.ShowSavedMessage)
+                Notify("Clip saved", $"{Path.GetFileName(clip)}\nClick to trim it.", ToolTipIcon.Info, clip);
         }
         catch (Exception e) when (IsExpected(e))
         {
-            SystemSounds.Hand.Play();
+            Chime.Play(_settings.Sound, isSuccess: false);
             Notify("Clip could not be saved", e.Message, ToolTipIcon.Error);
         }
     }
@@ -330,7 +330,7 @@ internal sealed class TrayApp : ApplicationContext
     private void Notify(string title, string text, ToolTipIcon icon, string? clip = null)
     {
         _notifiedClip = clip;
-        _tray.ShowBalloonTip(5000, title, string.IsNullOrWhiteSpace(text) ? title : text, icon);
+        SilentBalloon.Show(_tray, title, string.IsNullOrWhiteSpace(text) ? title : text, icon);
     }
 
     private static bool IsExpected(Exception e) =>

@@ -3,6 +3,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- All build output in one folder, so that no half-finished programs lie around between the sources. -->
+    <UseArtifactsOutput>true</UseArtifactsOutput>
     <!-- Allows building the Windows app on Linux/CI as well. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>

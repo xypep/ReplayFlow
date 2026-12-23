@@ -21,6 +21,10 @@ public sealed class RecorderClient
 
     public static string RecorderPath => Path.Combine(AppContext.BaseDirectory, "Replayflow.exe");
 
+    /// <summary>False for programs taken from somewhere else than the finished build.</summary>
+    public static bool IsComplete =>
+        File.Exists(RecorderPath) && File.Exists(Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe"));
+
     public async Task StartPollingAsync()
     {
         await PollAsync();

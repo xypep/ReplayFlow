@@ -80,6 +80,27 @@
                     </Border>
 
                     <Border Style="{StaticResource SettingsCard}">
+                        <StackPanel>
+                            <DockPanel Height="30">
+                                <Viewbox Style="{StaticResource CardIcon}"><Path Style="{StaticResource Icon}" Data="{StaticResource IconBell}" /></Viewbox>
+                                <TextBlock Text="Notifications" Style="{StaticResource CardTitle}" />
+                            </DockPanel>
+                            <Border Style="{StaticResource Divider}" />
+                            <DockPanel Margin="0,0,0,8">
+                                <ComboBox DockPanel.Dock="Right" Width="160" ItemsSource="{Binding Sounds}" SelectedItem="{Binding Sound}" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Listen" Click="OnPlaySound" Margin="0,0,4,0">
+                                    <Viewbox><Path Style="{StaticResource Icon}" Data="{StaticResource IconPlay}" /></Viewbox>
+                                </Button>
+                                <TextBlock Text="Sound" Style="{StaticResource FieldLabel}" />
+                            </DockPanel>
+                            <DockPanel>
+                                <CheckBox DockPanel.Dock="Right" IsChecked="{Binding ShowSavedMessage}" />
+                                <TextBlock Text="Message after saving" Style="{StaticResource FieldLabel}" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource SettingsCard}">
                         <DockPanel Height="30">
                             <Viewbox Style="{StaticResource CardIcon}"><Path Style="{StaticResource Icon}" Data="{StaticResource IconPower}" /></Viewbox>
                             <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Autostart}" />

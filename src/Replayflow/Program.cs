@@ -37,7 +37,7 @@ internal static class Program
         if (!File.Exists(ffmpegPath))
         {
             ErrorDialog.Show("ffmpeg.exe is missing",
-                $"Expected at:\n{ffmpegPath}\n\nRun build.ps1 to create a complete build.");
+                $"Expected at:\n{ffmpegPath}\n\nThis copy is incomplete. Start Replayflow with \"Start Replayflow.cmd\" in the project folder.");
             return;
         }
 

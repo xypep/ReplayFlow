@@ -37,6 +37,12 @@ public sealed record AppSettings
     /// <summary>Terabytes the maker of the SSD guarantees (TBW). Only used by the statistics.</summary>
     public int SsdRatingTb { get; init; } = 600;
 
+    [JsonConverter(typeof(JsonStringEnumConverter<NotificationSound>))]
+    public NotificationSound Sound { get; init; } = NotificationSound.Soft;
+
+    /// <summary>Errors are always shown.</summary>
+    public bool ShowSavedMessage { get; init; } = true;
+
     // Ctrl+Shift+F8 / F9 / F10. Ctrl+Alt is avoided because it equals AltGr on German keyboards.
     public IReadOnlyList<HotkeySetting> Hotkeys { get; init; } =
         [new(0x30077, 30), new(0x30078, 300), new(0x30079, 1800)];

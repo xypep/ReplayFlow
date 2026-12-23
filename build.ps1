@@ -81,6 +81,12 @@ if (-not (Test-Path $ffmpeg)) {
     if (-not (Copy-InstalledFfmpeg)) { Install-Ffmpeg }
 }
 
+# Older versions built into the source folders. Those programs look finished, but do not work.
+Get-ChildItem (Join-Path $PSScriptRoot 'src'), (Join-Path $PSScriptRoot 'tests') -Directory |
+    ForEach-Object { Join-Path $_.FullName 'bin'; Join-Path $_.FullName 'obj' } |
+    Where-Object { Test-Path $_ } |
+    Remove-Item -Recurse -Force
+
 $mode = if ($SelfContained) { '--self-contained' } else { '--no-self-contained' }
 foreach ($name in 'Replayflow', 'Replayflow.UI') {
     $project = Join-Path (Join-Path (Join-Path $PSScriptRoot 'src') $name) "$name.csproj"
@@ -93,3 +99,4 @@ Get-ChildItem $dist -Filter 'ReplayClip*' | Remove-Item
 
 Copy-Item $ffmpeg $dist -Force
 Write-Host "Done: $(Join-Path $dist 'Replayflow.exe')"
+Write-Host 'Start it with "Start Replayflow.cmd".'

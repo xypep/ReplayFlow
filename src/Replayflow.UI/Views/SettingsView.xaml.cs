@@ -79,6 +79,8 @@ public partial class SettingsView : UserControl
         else await _shell.ShowErrorAsync("Settings could not be applied", problem);
     }
 
+    private void OnPlaySound(object sender, RoutedEventArgs e) => Chime.Play(_model.Sound.Value, isSuccess: true);
+
     private void OnBrowse(object sender, RoutedEventArgs e)
     {
         bool isClipFolder = (string)((Button)sender).Tag == nameof(SettingsModel.ClipFolder);

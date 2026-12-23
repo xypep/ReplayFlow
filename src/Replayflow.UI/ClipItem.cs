@@ -50,6 +50,12 @@ public sealed class ClipItem(FileInfo file, ClipEditor editor, SemaphoreSlim one
         return image;
     }
 
+    public void Rename(string name)
+    {
+        file = new FileInfo(ClipFiles.Rename(Path, name));
+        PropertyChanged?.Invoke(this, new(nameof(Name)));
+    }
+
     private async Task LoadAsync()
     {
         try

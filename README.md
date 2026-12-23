@@ -5,7 +5,7 @@
 
 Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauerhaft die letzten 30 Minuten auf und speichert per Hotkey einen Clip, ohne Account, Upload und Internet.
 
-![Version](https://img.shields.io/badge/version-2.2.0-blue)
+![Version](https://img.shields.io/badge/version-2.3.0-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey)
 
 ---
@@ -64,14 +64,15 @@ Es gibt noch kein Release: [RELEASE-LINK]
 
 ### Option B – Aus dem Quellcode bauen
 
-```powershell
-git clone https://github.com/xypep/www.git Replayflow
-cd Replayflow
-powershell -ExecutionPolicy Bypass -File build.ps1
-.\dist\Replayflow.exe
-```
+1. Projekt holen:
 
-Der Build ist erst fertig, wenn am Ende `Done: ...\dist\Replayflow.exe` steht.
+   ```powershell
+   git clone https://github.com/xypep/ReplayFlow.git
+   ```
+
+2. Im Ordner `ReplayFlow` die Datei **`Start Replayflow.cmd`** doppelklicken. Beim ersten Mal baut sie die App, danach startet sie sie nur noch.
+
+Das fertige Programm liegt in `dist`. Alles unter `src` ist Quellcode, dort gibt es nichts zu starten.
 
 **Aktualisieren:** Replayflow über `Exit` im Tray-Menü beenden, dann im selben Ordner:
 
@@ -79,7 +80,6 @@ Der Build ist erst fertig, wenn am Ende `Done: ...\dist\Replayflow.exe` steht.
 git checkout main
 git pull
 powershell -ExecutionPolicy Bypass -File build.ps1
-.\dist\Replayflow.exe
 ```
 
 - **Umstieg von ReplayClip:** So hieß die App bis Version 2.1. Alte Version vorher über `Exit` beenden. Replayflow übernimmt beim ersten Start Einstellungen, Stats und Autostart. Vorhandene Clips bleiben im bisherigen Ordner.
@@ -107,11 +107,11 @@ tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe i
 
 ## Nutzung
 
-1. `Replayflow.exe` starten. Die Aufnahme beginnt sofort, und das Fenster öffnet sich.
+1. `Start Replayflow.cmd` doppelklicken. Die Aufnahme beginnt sofort, und das Fenster öffnet sich.
 2. Im Tab **Record** prüfen, ob bei `Encoder` NVENC steht.
 3. Beim Spielen das Fenster schließen. Die Aufnahme läuft im Tray weiter (grün = nimmt auf, grau = pausiert oder Fehler).
-4. Nach einer guten Szene den Hotkey drücken. Der Ton bestätigt den Druck, die Meldung `Clip saved` kommt, sobald die Datei fertig ist.
-5. Den Clip im Tab **Clips** ansehen, kürzen oder löschen. Die Dateien liegen in `Videos\Replayflow`.
+4. Nach einer guten Szene den Hotkey drücken. Ein kurzer Ton bestätigt den Druck, die Meldung `Clip saved` kommt, sobald die Datei fertig ist.
+5. Den Clip im Tab **Clips** ansehen, umbenennen, kürzen oder löschen. Die Dateien liegen in `Videos\Replayflow`.
 
 | Hotkey / Befehl | Funktion |
 |-----------------|----------|
@@ -176,6 +176,8 @@ Alles lässt sich im Tab **Settings** ändern. Gespeichert wird in `%APPDATA%\Re
 | Microphone (Gerät) | Windows default | Ein fest gewähltes Gerät wird nie ersetzt. Ist es abgesteckt, bleibt die Spur stumm. |
 | Tracks | Separate | `Mixed` zum direkten Teilen, denn Discord und viele Player spielen nur die erste Spur |
 | Hotkeys | siehe [Nutzung](#nutzung) | Länge je Hotkey 5 bis 7200 Sekunden |
+| Sound | Soft | Ton beim Speichern: `Off`, `Soft` (leise, eigener Ton) oder `Windows sound` |
+| Message after saving | ON | Meldung `Clip saved`. Fehler werden immer gezeigt. |
 | Start with Windows | OFF | startet ohne Fenster im Tray |
 
 Weitere Dateien im selben Ordner: `stats.json` (Stats, unter 50 KB pro Jahr) und `crash.log` (unerwartete Fehler).

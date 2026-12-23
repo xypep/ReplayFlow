@@ -14,6 +14,9 @@ public interface IShell
     Task<string?> ApplySettingsAsync(AppSettings settings);
 
     Task<bool> ConfirmAsync(string title, string text, string action);
+
+    /// <returns>The entered text, or null if cancelled.</returns>
+    Task<string?> AskAsync(string title, string text, string value, string action);
     Task ShowErrorAsync(string title, string text);
 
     /// <summary>Shows a short message in the status bar.</summary>

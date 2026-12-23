@@ -42,7 +42,8 @@ public sealed class SettingsModel : Observable
     private int _bufferMinutes, _fps, _bitrateMbps, _monitor, _ssdRatingTb;
     private Choice<int> _height;
     private Choice<string?> _microphone;
-    private bool _recordSystemAudio, _recordMicrophone, _separateAudioTracks, _autostart;
+    private Choice<NotificationSound> _sound;
+    private bool _recordSystemAudio, _recordMicrophone, _separateAudioTracks, _showSavedMessage, _autostart;
     private string _clipFolder, _bufferFolder;
 
     public SettingsModel(AppSettings settings, IReadOnlyList<(string Id, string Name)> microphones, bool autostart)
@@ -56,6 +57,8 @@ public sealed class SettingsModel : Observable
         _recordSystemAudio = settings.RecordSystemAudio;
         _recordMicrophone = settings.RecordMicrophone;
         _separateAudioTracks = settings.SeparateAudioTracks;
+        _showSavedMessage = settings.ShowSavedMessage;
+        _sound = Sounds.First(s => s.Value == settings.Sound);
         _clipFolder = settings.ClipFolder;
         _bufferFolder = settings.BufferFolder;
         _autostart = autostart;
@@ -78,6 +81,8 @@ public sealed class SettingsModel : Observable
     }
 
     public IReadOnlyList<Choice<int>> Heights { get; }
+    public IReadOnlyList<Choice<NotificationSound>> Sounds { get; } =
+        [new(NotificationSound.Off, "Off"), new(NotificationSound.Soft, "Soft"), new(NotificationSound.Windows, "Windows sound")];
     public IReadOnlyList<Choice<string?>> MicrophoneChoices { get; }
     public IReadOnlyList<HotkeyModel> Hotkeys { get; }
 
@@ -91,6 +96,8 @@ public sealed class SettingsModel : Observable
     public bool RecordSystemAudio { get => _recordSystemAudio; set => Set(ref _recordSystemAudio, value); }
     public bool RecordMicrophone { get => _recordMicrophone; set => Set(ref _recordMicrophone, value); }
     public bool SeparateAudioTracks { get => _separateAudioTracks; set => Set(ref _separateAudioTracks, value); }
+    public Choice<NotificationSound> Sound { get => _sound; set => Set(ref _sound, value); }
+    public bool ShowSavedMessage { get => _showSavedMessage; set => Set(ref _showSavedMessage, value); }
     public bool Autostart { get => _autostart; set => Set(ref _autostart, value); }
     public string ClipFolder { get => _clipFolder; set => Set(ref _clipFolder, value); }
     public string BufferFolder { get => _bufferFolder; set => Set(ref _bufferFolder, value); }
@@ -107,6 +114,8 @@ public sealed class SettingsModel : Observable
         RecordMicrophone = RecordMicrophone,
         MicrophoneId = Microphone.Value,
         SeparateAudioTracks = SeparateAudioTracks,
+        Sound = Sound.Value,
+        ShowSavedMessage = ShowSavedMessage,
         ClipFolder = ClipFolder.Trim(),
         BufferFolder = BufferFolder.Trim(),
         Hotkeys = [.. Hotkeys.Select(h => new HotkeySetting(h.Keys, h.Seconds))],
