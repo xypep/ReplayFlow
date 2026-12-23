@@ -54,6 +54,8 @@ public sealed class ClipExporter(string ffmpegPath, string tempFolder, Action<Pr
         {
             string path = segments[i].Path.Replace('\\', '/').Replace("'", @"'\''");
             list.Append(CultureInfo.InvariantCulture, $"file '{path}'\n");
+            // By default FFmpeg analyses each segment almost completely, although the header is all it needs.
+            list.Append("option probesize 100000\n");
 
             // Real distance to the next segment, so a capture restart cannot shift video against audio.
             if (i + 1 < segments.Count)
