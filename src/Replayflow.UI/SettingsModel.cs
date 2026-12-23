@@ -72,7 +72,7 @@ public sealed class SettingsModel : Observable
     private Choice<string?> _microphone;
     private Choice<NotificationSound> _sound;
     private bool _constantQuality, _bufferInRam, _recordSystemAudio, _recordMicrophone, _separateAudioTracks, _showSavedMessage, _autostart;
-    private string _clipFolder, _bufferFolder;
+    private string _clipFolder, _bufferFolder, _updateSource;
 
     public SettingsModel(AppSettings settings, IReadOnlyList<(string Id, string Name)> microphones,
         IReadOnlyList<PhysicalDrive> drives, bool autostart)
@@ -91,6 +91,7 @@ public sealed class SettingsModel : Observable
         _sound = Sounds.First(s => s.Value == settings.Sound);
         _clipFolder = settings.ClipFolder;
         _bufferFolder = settings.BufferFolder;
+        _updateSource = settings.UpdateSource;
         _autostart = autostart;
 
         // A value edited into the file by hand is kept as an additional choice.
@@ -135,6 +136,8 @@ public sealed class SettingsModel : Observable
     public string ClipFolder { get => _clipFolder; set => Set(ref _clipFolder, value); }
     public string BufferFolder { get => _bufferFolder; set => Set(ref _bufferFolder, value); }
 
+    public string UpdateSource { get => _updateSource; set => Set(ref _updateSource, value); }
+
     public AppSettings ToSettings() => _original with
     {
         BufferMinutes = BufferMinutes,
@@ -156,6 +159,7 @@ public sealed class SettingsModel : Observable
         ShowSavedMessage = ShowSavedMessage,
         ClipFolder = ClipFolder.Trim(),
         BufferFolder = BufferFolder.Trim(),
+        UpdateSource = UpdateSource.Trim(),
         Hotkeys = [.. Hotkeys.Select(h => new HotkeySetting(h.Keys, h.Seconds))],
     };
 

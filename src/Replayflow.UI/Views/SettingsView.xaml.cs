@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -110,6 +112,63 @@ public partial class SettingsView : UserControl
     }
 
     private void OnPlaySound(object sender, RoutedEventArgs e) => Chime.Play(_model.Sound.Value, isSuccess: true);
+
+    private async void OnCheckForUpdate(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.IsEnabled = false;
+        try
+        {
+            await CheckForUpdateAsync();
+        }
+        catch (UpdateException error)
+        {
+            UpdateStatus.Text = error.Message;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            UpdateStatus.Text = $"The update could not be prepared. {error.Message}";
+        }
+        finally
+        {
+            UpdateButton.IsEnabled = true;
+        }
+    }
+
+    private async Task CheckForUpdateAsync()
+    {
+        Version current = GetType().Assembly.GetName().Version!;
+        current = new Version(current.Major, current.Minor, current.Build); // Release tags have three parts.
+        string source = _model.UpdateSource;
+        using var updater = new Updater(source);
+
+        UpdateStatus.Text = "Looking for an update...";
+        if (await updater.FindAsync(current) is not { } update)
+        {
+            UpdateStatus.Text = $"You have the newest version ({current}).";
+            return;
+        }
+
+        UpdateStatus.Text = $"Version {update.Version} is available.";
+        if (!await _shell.ConfirmAsync($"Update to {update.Version}?", DescribeUpdate(update, current), "Update")) return;
+
+        string folder = Path.Combine(Path.GetTempPath(), "Replayflow-Update");
+        await updater.DownloadAsync(update, folder, new Progress<double>(p => UpdateStatus.Text = $"Downloading... {p:P0}"));
+
+        UpdateStatus.Text = "Installing, Replayflow restarts in a moment...";
+        // The new version closes this window. Getting past here means that it gave up, and has said why.
+        using Process installer = Process.Start(Path.Combine(folder, "Replayflow.exe"),
+            ["--install", Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)]);
+        await installer.WaitForExitAsync();
+        UpdateStatus.Text = "The update was not installed.";
+    }
+
+    private static string DescribeUpdate(UpdateInfo update, Version current)
+    {
+        string text = $"You have version {current}. The download is {Format.Size(update.Size)}.\n\n" +
+                      "Replayflow restarts, and what is in the buffer is lost. Settings, stats and clips stay.";
+        if (update.Download.Scheme == "http") text += $"\n\nThe connection to {update.Download.Host} is not encrypted.";
+        return update.Notes.Length == 0 ? text : $"{text}\n\n{update.Notes}";
+    }
 
     private void OnBrowse(object sender, RoutedEventArgs e)
     {

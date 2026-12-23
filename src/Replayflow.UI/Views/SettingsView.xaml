@@ -173,6 +173,22 @@
                             <TextBlock Style="{StaticResource Hint}" Text="Click a field and press the keys. Delete switches a hotkey off." />
                         </StackPanel>
                     </Border>
+
+                    <Border Style="{StaticResource SettingsCard}">
+                        <StackPanel>
+                            <DockPanel Height="30">
+                                <Viewbox Style="{StaticResource CardIcon}"><Path Style="{StaticResource Icon}" Data="{StaticResource IconUpdate}" /></Viewbox>
+                                <Button x:Name="UpdateButton" DockPanel.Dock="Right" Content="Check for updates" Click="OnCheckForUpdate" />
+                                <TextBlock Text="Updates" Style="{StaticResource CardTitle}" />
+                            </DockPanel>
+                            <Border Style="{StaticResource Divider}" />
+                            <DockPanel Margin="0,0,0,8" ToolTip="Address of the repository on GitHub or a Forgejo server.">
+                                <TextBlock Text="Source" Style="{StaticResource FieldLabel}" Width="60" />
+                                <TextBox Text="{Binding UpdateSource, UpdateSourceTrigger=PropertyChanged}" />
+                            </DockPanel>
+                            <TextBlock x:Name="UpdateStatus" Style="{StaticResource Hint}" Text="Replayflow only goes online when you click the button." />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <Border Grid.ColumnSpan="2" Grid.Row="1" Style="{StaticResource SettingsCard}">

@@ -5,6 +5,8 @@ namespace Replayflow;
 
 internal static class Program
 {
+    public const string MutexName = @"Local\Replayflow";
+
     /// <summary>Passed by autostart, so that no window pops up at every logon.</summary>
     private const string BackgroundArgument = "--background";
 
@@ -20,6 +22,12 @@ internal static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => CrashLog.Write(e.ExceptionObject);
         ApplicationConfiguration.Initialize();
 
+        if (args is [UpdateInstaller.Argument, var target])
+        {
+            UpdateInstaller.Run(target);
+            return;
+        }
+
         if (FormerName.IsRunning)
         {
             ErrorDialog.Show($"{FormerName.Name} is still running",
@@ -30,7 +38,7 @@ internal static class Program
 
         if (!args.Contains(BackgroundArgument)) OpenWindow();
 
-        using var mutex = new Mutex(initiallyOwned: true, @"Local\Replayflow", out bool isFirstInstance);
+        using var mutex = new Mutex(initiallyOwned: true, MutexName, out bool isFirstInstance);
         if (!isFirstInstance) return;
 
         string ffmpegPath = Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");

@@ -98,6 +98,9 @@ internal sealed class TrayApp : ApplicationContext
                     break;
                 case ControlCommand.GetStats:
                     return new(Status: CreateSnapshot(), Stats: _stats.Days);
+                case ControlCommand.Exit:
+                    _ = ExitAsync(); // Not awaited, because it also ends the connection this answer needs.
+                    break;
                 case ControlCommand.ReportTrim:
                     _stats.AddTrim(PhysicalDrive.IdOf(_settings.ClipFolder), request.WrittenBytes, request.FreedBytes);
                     break;

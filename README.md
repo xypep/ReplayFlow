@@ -5,7 +5,7 @@
 
 Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauerhaft die letzten 30 Minuten auf und speichert per Hotkey einen Clip, ohne Account, Upload und Internet.
 
-![Version](https://img.shields.io/badge/version-2.5.0-blue)
+![Version](https://img.shields.io/badge/version-2.6.0-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey)
 
 ---
@@ -58,12 +58,6 @@ Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauer
 
 ## Installation
 
-### Option A – Release herunterladen
-
-Es gibt noch kein Release: [RELEASE-LINK]
-
-### Option B – Aus dem Quellcode bauen
-
 1. Projekt holen:
 
    ```powershell
@@ -74,7 +68,11 @@ Es gibt noch kein Release: [RELEASE-LINK]
 
 Das fertige Programm liegt in `dist`. Alles unter `src` ist Quellcode, dort gibt es nichts zu starten.
 
-**Aktualisieren:** Replayflow über `Exit` im Tray-Menü beenden, dann im selben Ordner:
+### Aktualisieren
+
+**In der App:** **Settings → Updates → `Check for updates`**. Gibt es ein neueres Release, fragt Replayflow nach, lädt es und startet neu. Ist der Server nicht erreichbar, passiert nichts weiter.
+
+**Aus dem Quellcode:** Replayflow über `Exit` im Tray-Menü beenden, dann im selben Ordner:
 
 ```powershell
 git checkout main
@@ -86,6 +84,26 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 - **Ohne .NET auf dem Ziel-PC:** `build.ps1 -SelfContained` packt die Runtime mit ein.
 - **Verschieben:** immer den ganzen Ordner `dist`, nicht nur die `.exe`.
 - **`build.ps1` ist nicht vorhanden:** Der Ordner ist veraltet oder du bist im falschen. Nach `git pull` muss `dir` die Datei zeigen.
+
+<details>
+<summary>Ein Release veröffentlichen</summary>
+
+**GitHub:** `Version` in `Directory.Build.props` erhöhen und nach `main` mergen. Der Workflow `Release` testet, baut und veröffentlicht dann von selbst.
+
+**Forgejo oder von Hand:**
+
+1. `Version` erhöhen und das Paket bauen:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File build.ps1 -Package
+   ```
+
+2. Ein Release mit dem Tag `v` + Version anlegen, z. B. `v2.6.0`.
+3. `Replayflow.zip` und `Replayflow.zip.sha256` aus dem Ordner `release` anhängen. Der Beschreibungstext erscheint in der App.
+
+Das Repository muss ohne Anmeldung lesbar sein. Das Paket enthält kein FFmpeg und ist deshalb nur für Updates gedacht.
+
+</details>
 
 <details>
 <summary>Aufbau des Quellcodes</summary>
@@ -142,7 +160,7 @@ tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe i
 
 > [!IMPORTANT]
 > - **SSD-Abnutzung:** Bei 20 Mbit/s schreibt die App bis zu ca. 10 GB pro Stunde, unabhängig von der Pufferlänge. Mit `Keep it in: RAM` ist es fast nichts. Sonst hilft eine niedrigere Bitrate: Für 720p reichen meist 8 Mbit/s, das halbiert die Menge.
-> - **Internet** braucht nur der Build (NuGet und eventuell FFmpeg), nicht die App.
+> - **Internet** nutzt die App nur, wenn du auf `Check for updates` klickst. Sonst braucht es nur der Build (NuGet und eventuell FFmpeg).
 
 ### Anti-Cheat
 
@@ -181,6 +199,7 @@ Alles lässt sich im Tab **Settings** ändern. Gespeichert wird in `%APPDATA%\Re
 | Hotkeys | siehe [Nutzung](#nutzung) | Länge je Hotkey 5 bis 7200 Sekunden |
 | Sound | Soft | Ton beim Speichern: `Off`, `Soft` (leise, eigener Ton) oder `Windows sound` |
 | Message after saving | ON | Meldung `Clip saved`. Fehler werden immer gezeigt. |
+| Updates: Source | GitHub | Adresse des Repositorys auf GitHub oder einem Forgejo-Server, z. B. `https://server/owner/repository` |
 | Start with Windows | OFF | startet ohne Fenster im Tray |
 
 Weitere Dateien im selben Ordner: `stats.json` (Stats, unter 70 KB pro Jahr) und `crash.log` (unerwartete Fehler).

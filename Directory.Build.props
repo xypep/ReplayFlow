@@ -1,5 +1,8 @@
 <Project>
   <PropertyGroup>
+    <!-- The updater compares this with the tag of the newest release, e.g. v2.6.0. -->
+    <Version>2.6.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

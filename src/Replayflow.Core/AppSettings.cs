@@ -50,6 +50,9 @@ public sealed record AppSettings
     /// <summary>Errors are always shown.</summary>
     public bool ShowSavedMessage { get; init; } = true;
 
+    /// <summary>Repository on GitHub or a Forgejo server. Only contacted when the user looks for an update.</summary>
+    public string UpdateSource { get; init; } = "https://github.com/xypep/ReplayFlow";
+
     // Ctrl+Shift+F8 / F9 / F10. Ctrl+Alt is avoided because it equals AltGr on German keyboards.
     public IReadOnlyList<HotkeySetting> Hotkeys { get; init; } =
         [new(0x30077, 30), new(0x30078, 300), new(0x30079, 1800)];
@@ -118,6 +121,7 @@ public sealed record AppSettings
                 .ToList() ?? defaults.Drives,
             ClipFolder = string.IsNullOrWhiteSpace(ClipFolder) ? defaults.ClipFolder : ClipFolder,
             BufferFolder = string.IsNullOrWhiteSpace(BufferFolder) ? defaults.BufferFolder : BufferFolder,
+            UpdateSource = string.IsNullOrWhiteSpace(UpdateSource) ? defaults.UpdateSource : UpdateSource,
             Hotkeys = Hotkeys?.Where(h => h is { Seconds: > 0 }).ToList() ?? defaults.Hotkeys,
         };
     }
