@@ -29,6 +29,7 @@ internal sealed class TrayApp : ApplicationContext
     private bool _paused;
     private bool _hasRecorded;
     private bool _isTransitioning;
+    private bool _isExiting;
 
     public TrayApp(string ffmpegPath, string settingsPath)
     {
@@ -82,6 +83,8 @@ internal sealed class TrayApp : ApplicationContext
 
     private void ShowStatus(RecorderStatus status)
     {
+        if (_isExiting) return; // Posted by the recorder while shutting down; the tray icon may be gone.
+
         string text = status.State switch
         {
             RecorderState.Recording => $"Recording last {_settings.BufferMinutes} min ({status.Detail})",
@@ -216,7 +219,7 @@ internal sealed class TrayApp : ApplicationContext
     private async Task ExitAsync()
     {
         if (_isTransitioning) return;
-        _isTransitioning = true;
+        _isTransitioning = _isExiting = true;
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _hotkeys.Dispose();
         _statusItem.Text = _tray.Text = "ReplayClip: Exiting...";
