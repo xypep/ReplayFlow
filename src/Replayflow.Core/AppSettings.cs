@@ -34,8 +34,8 @@ public sealed record AppSettings
     public string BufferFolder { get; init; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Replayflow");
 
-    /// <summary>Terabytes the maker of the SSD guarantees (TBW). Only used by the statistics.</summary>
-    public int SsdRatingTb { get; init; } = 600;
+    /// <summary>Only used by the statistics. SSDs without an entry have the default values.</summary>
+    public IReadOnlyList<DriveSetting> Drives { get; init; } = [];
 
     [JsonConverter(typeof(JsonStringEnumConverter<NotificationSound>))]
     public NotificationSound Sound { get; init; } = NotificationSound.Soft;
@@ -46,6 +46,8 @@ public sealed record AppSettings
     // Ctrl+Shift+F8 / F9 / F10. Ctrl+Alt is avoided because it equals AltGr on German keyboards.
     public IReadOnlyList<HotkeySetting> Hotkeys { get; init; } =
         [new(0x30077, 30), new(0x30078, 300), new(0x30079, 1800)];
+
+    public DriveSetting GetDrive(string id) => Drives.FirstOrDefault(d => d.Id == id) ?? new(id);
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Replayflow", "settings.json");
@@ -103,7 +105,9 @@ public sealed record AppSettings
             MonitorIndex = Math.Clamp(MonitorIndex, 0, 15),
             MaxHeight = MaxHeight <= 0 ? 0 : Math.Clamp(MaxHeight / 2 * 2, 240, 4320), // Encoders need even sizes.
             MicrophoneId = string.IsNullOrWhiteSpace(MicrophoneId) ? null : MicrophoneId,
-            SsdRatingTb = Math.Clamp(SsdRatingTb, 1, 99_999),
+            Drives = Drives?.Where(d => d?.Id is not null)
+                .Select(d => d with { RatingTb = Math.Clamp(d.RatingTb, 1, 99_999), WrittenTb = Math.Clamp(d.WrittenTb, 0, 99_999) })
+                .ToList() ?? defaults.Drives,
             ClipFolder = string.IsNullOrWhiteSpace(ClipFolder) ? defaults.ClipFolder : ClipFolder,
             BufferFolder = string.IsNullOrWhiteSpace(BufferFolder) ? defaults.BufferFolder : BufferFolder,
             Hotkeys = Hotkeys?.Where(h => h is { Seconds: > 0 }).ToList() ?? defaults.Hotkeys,

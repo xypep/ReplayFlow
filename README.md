@@ -5,7 +5,7 @@
 
 Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauerhaft die letzten 30 Minuten auf und speichert per Hotkey einen Clip, ohne Account, Upload und Internet.
 
-![Version](https://img.shields.io/badge/version-2.3.0-blue)
+![Version](https://img.shields.io/badge/version-2.4.0-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey)
 
 ---
@@ -42,7 +42,7 @@ Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauer
 - **Drei Hotkeys** mit frei wählbarer Clip-Länge.
 - **System-Audio und Mikrofon** als getrennte Spuren oder gemischt.
 - **Editor:** schneidet den guten Teil aus einem Clip, ohne neu zu kodieren.
-- **Stats:** gespeicherte Clips, Aufnahmezeit, geschriebene Datenmenge und SSD-Abnutzung.
+- **Stats:** gespeicherte Clips, Aufnahmezeit, geschriebene Datenmenge und Abnutzung pro SSD.
 - **Tray-App:** Das Fenster ist ein eigener Prozess. Geschlossen belegt es keinen RAM, die Aufnahme läuft weiter.
 
 ---
@@ -167,7 +167,8 @@ Alles lässt sich im Tab **Settings** ändern. Gespeichert wird in `%APPDATA%\Re
 | Einstellung | Standard | Hinweis |
 |---|---|---|
 | Buffer | 30 min | 1 bis 120 min, bei 20 Mbit/s bis zu ca. 5,2 GB auf der Festplatte |
-| SSD endurance (TBW) | 600 | Wert aus dem Datenblatt der SSD, nur für den Tab **Stats** |
+| SSDs: Endurance (TBW) | 100 | Pro SSD, Wert aus dem Datenblatt. Der Standard ist absichtlich vorsichtig. Nur für den Tab **Stats** |
+| SSDs: Already written (TB) | 0 | Pro SSD, z. B. `Total Host Writes` aus CrystalDiskInfo. Erst damit zeigt **Stats**, wie viele Jahre noch bleiben. |
 | Resolution | Native | maximale Bildhöhe, kleinere Monitore werden nie hochskaliert |
 | Frames per second | 60 | 15 bis 240 |
 | Bitrate | 20 Mbit/s | 2 bis 150 Mbit/s |

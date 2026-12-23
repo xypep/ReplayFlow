@@ -126,7 +126,7 @@ public partial class EditorView : UserControl, IDisposable
         {
             string saved = await _shell.Editor.TrimAsync(_clip, start, end, replaceOriginal, _closing.Token);
             long size = new FileInfo(saved).Length;
-            await _shell.Recorder.ReportTrimAsync(size, replaceOriginal ? _fileSize - size : 0);
+            await _shell.Recorder.ReportTrimAsync(_shell.Settings.ClipFolder, size, replaceOriginal ? _fileSize - size : 0);
             _shell.Announce($"Saved: {Path.GetFileName(saved)} ({Format.Size(size)})");
         }
         catch (Exception e) when (IsExpected(e))

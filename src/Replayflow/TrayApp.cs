@@ -44,6 +44,7 @@ internal sealed class TrayApp : ApplicationContext
         _ffmpegPath = ffmpegPath;
         _settingsPath = settingsPath;
         _settings = AppSettings.Load(settingsPath);
+        _stats.AssignDrives(PhysicalDrive.IdOf(_settings.BufferFolder), PhysicalDrive.IdOf(_settings.ClipFolder));
 
         var menu = new ContextMenuStrip(); // Creating a control installs the WinForms SynchronizationContext.
         _ui = SynchronizationContext.Current!;
@@ -98,7 +99,7 @@ internal sealed class TrayApp : ApplicationContext
                 case ControlCommand.GetStats:
                     return new(Status: CreateSnapshot(), Stats: _stats.Days);
                 case ControlCommand.ReportTrim:
-                    _stats.AddTrim(request.WrittenBytes, request.FreedBytes);
+                    _stats.AddTrim(PhysicalDrive.IdOf(_settings.ClipFolder), request.WrittenBytes, request.FreedBytes);
                     break;
             }
             return new(Status: CreateSnapshot());
@@ -129,7 +130,8 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        _buffer.Written += _stats.AddRecording;
+        string drive = PhysicalDrive.IdOf(_settings.BufferFolder);
+        _buffer.Written += (length, bytes) => _stats.AddRecording(drive, length, bytes);
         _buffer.StatusChanged += status => _ui.Post(_ => ShowStatus(status), null);
         WarnIfDiskIsTooSmall();
         if (!_paused) _buffer.Start();
@@ -164,7 +166,7 @@ internal sealed class TrayApp : ApplicationContext
         if (_buffer is null) throw new ClipException("Nothing has been buffered yet.");
         string clip = await _buffer.SaveClipAsync(
             TimeSpan.FromSeconds(seconds), _settings.ClipFolder, _settings.SeparateAudioTracks);
-        _stats.AddClip(new FileInfo(clip).Length);
+        _stats.AddClip(PhysicalDrive.IdOf(clip), new FileInfo(clip).Length);
         return clip;
     }
 

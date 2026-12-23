@@ -17,18 +17,43 @@ public sealed class UsageStatsTests : IDisposable
     public void Counts_PerDay_AndSurviveARestart()
     {
         UsageStats stats = UsageStats.Load(StatsPath, () => _now);
-        stats.AddRecording(TimeSpan.FromSeconds(2), 5000);
-        stats.AddRecording(TimeSpan.FromSeconds(2), 5000);
-        stats.AddClip(700);
+        stats.AddRecording("NVMe", TimeSpan.FromSeconds(2), 5000);
+        stats.AddRecording("NVMe", TimeSpan.FromSeconds(2), 5000);
+        stats.AddClip("SATA", 700);
         stats.Save();
 
         _now = Today.AddDays(1);
         stats = UsageStats.Load(StatsPath, () => _now);
-        stats.AddTrim(writtenBytes: 100, freedBytes: 600);
+        stats.AddTrim("SATA", writtenBytes: 100, freedBytes: 600);
         stats.Save();
 
         Assert.Equal(
-            [new(Today, 4, 10_000, 1, 700, 0), new(Today.AddDays(1), 0, 0, 0, 100, 600)],
+            [
+                new(Today, 4, 10_000, Drive: "NVMe"),
+                new(Today, Clips: 1, ClipBytes: 700, Drive: "SATA"),
+                new(Today.AddDays(1), ClipBytes: 100, FreedBytes: 600, Drive: "SATA"),
+            ],
+            UsageStats.Load(StatsPath).Days);
+        Assert.Equal(
+            [new(Today, 4, 10_000, 1, 700), new(Today.AddDays(1), ClipBytes: 100, FreedBytes: 600)],
+            UsageHistory.MergeDrives(stats.Days));
+    }
+
+    [Fact]
+    public void EntriesOfOlderVersions_AreAttributedOnce()
+    {
+        File.WriteAllText(StatsPath,
+            """[{"Day":"2026-12-22","RecordedSeconds":4,"BufferBytes":10000,"Clips":1,"ClipBytes":700,"FreedBytes":5}]""");
+
+        UsageStats stats = UsageStats.Load(StatsPath);
+        stats.AssignDrives("", "NVMe"); // Not recognised: better later than wrong.
+        stats.AssignDrives("SATA", "NVMe");
+        stats.AssignDrives("Other", "Other"); // The folders may move later, the history must not.
+        stats.Save();
+
+        DateOnly day = Today.AddDays(-1);
+        Assert.Equal(
+            [new(day, 4, 10_000, Drive: "SATA"), new(day, Clips: 1, ClipBytes: 700, FreedBytes: 5, Drive: "NVMe")],
             UsageStats.Load(StatsPath).Days);
     }
 
@@ -46,7 +71,7 @@ public sealed class UsageStatsTests : IDisposable
         File.WriteAllText(StatsPath, "[{ broken");
 
         UsageStats stats = UsageStats.Load(StatsPath);
-        stats.AddClip(1);
+        stats.AddClip("SSD", 1);
         stats.Save();
 
         Assert.Single(stats.Days);
@@ -59,12 +84,12 @@ public sealed class UsageStatsTests : IDisposable
         UsageStats stats = UsageStats.Load(StatsPath, () => _now);
         for (int i = 0; i < 365; i++, _now = _now.AddDays(1))
         {
-            stats.AddRecording(TimeSpan.FromHours(4.123456), 41_234_567_890);
-            stats.AddClip(1_234_567_890);
+            stats.AddRecording("253552000000", TimeSpan.FromHours(4.123456), 41_234_567_890);
+            stats.AddClip("CN45BTC0000000", 1_234_567_890);
         }
         stats.Save();
 
-        Assert.InRange(new FileInfo(StatsPath).Length, 1, 60_000);
+        Assert.InRange(new FileInfo(StatsPath).Length, 1, 70_000);
     }
 
     [Fact]
@@ -87,26 +112,6 @@ public sealed class UsageStatsTests : IDisposable
 
         Assert.Equal(100, buckets.Sum(b => b.Value));
         Assert.Equal(new(Today.AddDays(-6), Today, 7), buckets[^1]);
-    }
-
-    [Fact]
-    public void YearsUntil_FollowsThePaceOfTheLastMonth()
-    {
-        const long gigabyte = 1_000_000_000;
-        DayStats[] days = [.. Enumerable.Range(0, 60).Select(i =>
-            new DayStats(Today.AddDays(-i), BufferBytes: i < 30 ? 40 * gigabyte : 1000 * gigabyte))];
-        long left = 600_000 * gigabyte - (30 * 40 + 30 * 1000) * gigabyte;
-
-        Assert.Equal(left / (40.0 * gigabyte) / 365.25, UsageHistory.YearsUntil(600_000 * gigabyte, days, Today)!.Value, 6);
-    }
-
-    [Fact]
-    public void YearsUntil_NeedsAWeek()
-    {
-        DayStats[] days = [new(Today.AddDays(-5), BufferBytes: 1), new(Today, BufferBytes: 1)];
-
-        Assert.Null(UsageHistory.YearsUntil(1000, days, Today));
-        Assert.Null(UsageHistory.YearsUntil(1000, [], Today));
     }
 
     private static DayStats Clips(DateOnly day, int count) => new(day, Clips: count);

@@ -32,6 +32,34 @@ public sealed class HotkeyModel(int number, HotkeySetting hotkey) : Observable
     public int Seconds { get => _seconds; set => Set(ref _seconds, value); }
 }
 
+public sealed class DriveModel(PhysicalDrive drive, DriveSetting setting) : Observable
+{
+    private int _ratingTb = setting.RatingTb;
+    private int _writtenTb = setting.WrittenTb;
+
+    public string Id => drive.Id;
+    public string Name => drive.Name;
+    public int RatingTb { get => _ratingTb; set => Set(ref _ratingTb, value); }
+    public int WrittenTb { get => _writtenTb; set => Set(ref _writtenTb, value); }
+
+    public DriveSetting ToSetting()
+    {
+        DriveSetting changed = setting with { RatingTb = RatingTb };
+        if (WrittenTb == setting.WrittenTb) return changed;
+        return changed with
+        {
+            WrittenTb = WrittenTb,
+            WrittenOn = WrittenTb == 0 ? null : DateOnly.FromDateTime(DateTime.Now),
+        };
+    }
+
+    /// <returns>Empty if the buffer is fine where it is.</returns>
+    public static string DescribeBetterBuffer(string bufferFolder, IReadOnlyList<PhysicalDrive> drives) =>
+        PhysicalDrive.FindBetterForBuffer(bufferFolder, drives) is { } better
+            ? $"{better.Letters} is an NVMe SSD and usually the better place for the buffer."
+            : "";
+}
+
 /// <summary>Editable copy of the settings, nothing takes effect before <see cref="ToSettings"/> is applied.</summary>
 public sealed class SettingsModel : Observable
 {
@@ -39,21 +67,21 @@ public sealed class SettingsModel : Observable
     private static readonly int[] DefaultHeights = [0, 1440, 1080, 720, 480];
 
     private readonly AppSettings _original;
-    private int _bufferMinutes, _fps, _bitrateMbps, _monitor, _ssdRatingTb;
+    private int _bufferMinutes, _fps, _bitrateMbps, _monitor;
     private Choice<int> _height;
     private Choice<string?> _microphone;
     private Choice<NotificationSound> _sound;
     private bool _recordSystemAudio, _recordMicrophone, _separateAudioTracks, _showSavedMessage, _autostart;
     private string _clipFolder, _bufferFolder;
 
-    public SettingsModel(AppSettings settings, IReadOnlyList<(string Id, string Name)> microphones, bool autostart)
+    public SettingsModel(AppSettings settings, IReadOnlyList<(string Id, string Name)> microphones,
+        IReadOnlyList<PhysicalDrive> drives, bool autostart)
     {
         _original = settings;
         _bufferMinutes = settings.BufferMinutes;
         _fps = settings.Fps;
         _bitrateMbps = settings.BitrateMbps;
         _monitor = settings.MonitorIndex + 1;
-        _ssdRatingTb = settings.SsdRatingTb;
         _recordSystemAudio = settings.RecordSystemAudio;
         _recordMicrophone = settings.RecordMicrophone;
         _separateAudioTracks = settings.SeparateAudioTracks;
@@ -76,6 +104,7 @@ public sealed class SettingsModel : Observable
         MicrophoneChoices = devices;
         _microphone = devices.First(d => d.Value == settings.MicrophoneId);
 
+        Drives = [.. drives.Where(d => !d.IsHardDisk).Select(d => new DriveModel(d, settings.GetDrive(d.Id)))];
         Hotkeys = [.. Enumerable.Range(0, HotkeySlots).Select(i =>
             new HotkeyModel(i + 1, i < settings.Hotkeys.Count ? settings.Hotkeys[i] : new(0, 60)))];
     }
@@ -85,12 +114,12 @@ public sealed class SettingsModel : Observable
         [new(NotificationSound.Off, "Off"), new(NotificationSound.Soft, "Soft"), new(NotificationSound.Windows, "Windows sound")];
     public IReadOnlyList<Choice<string?>> MicrophoneChoices { get; }
     public IReadOnlyList<HotkeyModel> Hotkeys { get; }
+    public IReadOnlyList<DriveModel> Drives { get; }
 
     public int BufferMinutes { get => _bufferMinutes; set => Set(ref _bufferMinutes, value); }
     public int Fps { get => _fps; set => Set(ref _fps, value); }
     public int BitrateMbps { get => _bitrateMbps; set => Set(ref _bitrateMbps, value); }
     public int Monitor { get => _monitor; set => Set(ref _monitor, value); }
-    public int SsdRatingTb { get => _ssdRatingTb; set => Set(ref _ssdRatingTb, value); }
     public Choice<int> Height { get => _height; set => Set(ref _height, value); }
     public Choice<string?> Microphone { get => _microphone; set => Set(ref _microphone, value); }
     public bool RecordSystemAudio { get => _recordSystemAudio; set => Set(ref _recordSystemAudio, value); }
@@ -109,7 +138,10 @@ public sealed class SettingsModel : Observable
         BitrateMbps = BitrateMbps,
         MonitorIndex = Monitor - 1,
         MaxHeight = Height.Value,
-        SsdRatingTb = SsdRatingTb,
+        // Sorted, so that plugging in a drive does not look like a change. Drives that are not connected keep theirs.
+        Drives = [.. _original.Drives.Where(d => Drives.All(m => m.Id != d.Id))
+            .Concat(Drives.Select(m => m.ToSetting()).Where(d => d != new DriveSetting(d.Id)))
+            .OrderBy(d => d.Id, StringComparer.Ordinal)],
         RecordSystemAudio = RecordSystemAudio,
         RecordMicrophone = RecordMicrophone,
         MicrophoneId = Microphone.Value,

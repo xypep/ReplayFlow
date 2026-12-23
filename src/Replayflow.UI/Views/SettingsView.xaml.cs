@@ -13,6 +13,7 @@ public partial class SettingsView : UserControl
     private const int SmallVideoBitrate = 8;
 
     private readonly IShell _shell;
+    private readonly IReadOnlyList<PhysicalDrive> _drives = PhysicalDrive.List();
     private SettingsModel _model = null!; // Set by Reset in the constructor.
     private bool _isApplying;
 
@@ -28,9 +29,11 @@ public partial class SettingsView : UserControl
 
     private void Reset()
     {
-        _model = new SettingsModel(_shell.Settings, Microphones.List(), Autostart.IsEnabled);
+        _model = new SettingsModel(_shell.Settings, Microphones.List(), _drives, Autostart.IsEnabled);
         _model.PropertyChanged += (_, _) => ShowState();
         foreach (HotkeyModel hotkey in _model.Hotkeys) hotkey.PropertyChanged += (_, _) => ShowState();
+        foreach (DriveModel drive in _model.Drives) drive.PropertyChanged += (_, _) => ShowState();
+        DriveCard.Visibility = _model.Drives.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         DataContext = _model;
         Mixed.IsChecked = !_model.SeparateAudioTracks;
         ShowState();
@@ -45,6 +48,8 @@ public partial class SettingsView : UserControl
             ? Visibility.Visible
             : Visibility.Collapsed;
         BitrateHint.Text = $"{SmallVideoBitrate} Mbit/s are usually enough for {settings.MaxHeight}p and write far less.";
+        BufferHint.Text = DriveModel.DescribeBetterBuffer(settings.BufferFolder, _drives);
+        BufferHint.Visibility = BufferHint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ApplyBar.Visibility = IsDirty ? Visibility.Visible : Visibility.Collapsed;
         ApplyBar.IsEnabled = !_isApplying;
         ApplyHint.Text = _isApplying ? "Applying..."

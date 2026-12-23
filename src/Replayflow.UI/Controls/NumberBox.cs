@@ -13,6 +13,10 @@ public sealed class NumberBox : TextBox
         new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
             (box, _) => ((NumberBox)box).ShowValue()) { DefaultUpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
 
+    // A bound 0 is no change and would leave the field empty. Not before loading, because setting the text
+    // earlier would win against the binding of a list entry.
+    public NumberBox() => Loaded += (_, _) => ShowValue();
+
     public int Value
     {
         get => (int)GetValue(ValueProperty);

@@ -48,13 +48,13 @@ public sealed class RecorderClient
         ?? UsageStats.Load(UsageStats.DefaultPath).Days;
 
     /// <summary>The recorder owns the file with the statistics. Only without it, the window writes there itself.</summary>
-    public async Task ReportTrimAsync(long writtenBytes, long freedBytes)
+    public async Task ReportTrimAsync(string clipFolder, long writtenBytes, long freedBytes)
     {
         var request = new ControlRequest(ControlCommand.ReportTrim, WrittenBytes: writtenBytes, FreedBytes: freedBytes);
         if (await SendAsync(request) is not null) return;
 
         UsageStats stats = UsageStats.Load(UsageStats.DefaultPath);
-        stats.AddTrim(writtenBytes, freedBytes);
+        stats.AddTrim(PhysicalDrive.IdOf(clipFolder), writtenBytes, freedBytes);
         stats.Save();
     }
 

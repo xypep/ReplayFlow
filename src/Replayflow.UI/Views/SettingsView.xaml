@@ -45,10 +45,6 @@
                             </DockPanel>
                             <Border Style="{StaticResource Divider}" />
                             <TextBlock x:Name="Estimate" Style="{StaticResource Hint}" />
-                            <DockPanel Margin="0,8,0,0" ToolTip="Total amount the maker guarantees, see the data sheet. Used in the Stats tab.">
-                                <c:NumberBox DockPanel.Dock="Right" Value="{Binding SsdRatingTb}" Minimum="1" Maximum="99999" Step="50" />
-                                <TextBlock Text="SSD endurance (TBW)" Style="{StaticResource FieldLabel}" />
-                            </DockPanel>
                         </StackPanel>
                     </Border>
 
@@ -182,9 +178,36 @@
                             <Button DockPanel.Dock="Right" Content="Browse..." Tag="BufferFolder" Click="OnBrowse" Margin="8,0,0,0" />
                             <TextBox Text="{Binding BufferFolder, UpdateSourceTrigger=PropertyChanged}" />
                         </DockPanel>
+                        <TextBlock x:Name="BufferHint" Style="{StaticResource Hint}" Foreground="{StaticResource Warning}" Margin="60,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="DriveCard" Grid.ColumnSpan="2" Grid.Row="2" Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <DockPanel Height="30">
+                            <Viewbox Style="{StaticResource CardIcon}"><Path Style="{StaticResource Icon}" Data="{StaticResource IconDisk}" /></Viewbox>
+                            <TextBlock Text="SSDs" Style="{StaticResource CardTitle}" />
+                        </DockPanel>
+                        <Border Style="{StaticResource Divider}" />
+                        <ItemsControl ItemsSource="{Binding Drives}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,0,0,8">
+                                        <c:NumberBox DockPanel.Dock="Right" Value="{Binding RatingTb}" Minimum="1" Maximum="99999" Step="10" Margin="8,0,0,0" />
+                                        <TextBlock DockPanel.Dock="Right" Text="Endurance (TBW)" Style="{StaticResource Hint}" Margin="20,0,0,0" />
+                                        <c:NumberBox DockPanel.Dock="Right" Value="{Binding WrittenTb}" Minimum="0" Maximum="99999" Margin="8,0,0,0" />
+                                        <TextBlock DockPanel.Dock="Right" Text="Already written (TB)" Style="{StaticResource Hint}" Margin="20,0,0,0" />
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource FieldLabel}" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Only for the Stats tab. The endurance is in the data sheet. Tools like CrystalDiskInfo show what is already written, 0 means unknown." />
                     </StackPanel>
                 </Border>
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
