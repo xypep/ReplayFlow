@@ -4,11 +4,17 @@ namespace ReplayClip.Core;
 
 /// <summary>One way of grabbing and encoding the screen, expressed as FFmpeg arguments.</summary>
 /// <param name="Input">Input arguments; empty if the filter graph itself is the source.</param>
-/// <param name="Filter">Filter chain without output label. {0} = monitor index, {1} = fps.</param>
+/// <param name="Filter">
+/// Filter chain without output label. {0} = monitor index, {1} = fps, <see cref="ScaleOnGpu"/> and
+/// <see cref="ScaleOnCpu"/> mark where to scale if the settings ask for it.
+/// </param>
 public sealed record CapturePipeline(string Name, string[] Input, string Filter, string[] Encoder)
 {
     // One keyframe every 2 s. Every keyframe starts a new segment, so this is also the segment length.
     private const int KeyframeSeconds = 2;
+
+    public const string ScaleOnGpu = "{scaleOnGpu}";
+    public const string ScaleOnCpu = "{scaleOnCpu}";
 
     private const string DesktopDuplication = "ddagrab=output_idx={0}:framerate={1}";
     private const string ToCpu = ",hwdownload,format=bgra";
@@ -21,15 +27,17 @@ public sealed record CapturePipeline(string Name, string[] Input, string Filter,
     public static IReadOnlyList<CapturePipeline> Defaults { get; } =
     [
         // Frames never leave the GPU.
-        new("NVENC H.264", [], DesktopDuplication, ["-c:v", "h264_nvenc", .. NvencOptions]),
+        new("NVENC H.264", [], DesktopDuplication + ScaleOnGpu, ["-c:v", "h264_nvenc", .. NvencOptions]),
         // H.264 is limited to 4096 px width, so ultrawide monitors need HEVC.
-        new("NVENC HEVC", [], DesktopDuplication, ["-c:v", "hevc_nvenc", .. NvencOptions]),
+        new("NVENC HEVC", [], DesktopDuplication + ScaleOnGpu, ["-c:v", "hevc_nvenc", .. NvencOptions]),
         // Laptops: the monitor hangs off the integrated GPU, so frames must be copied over.
-        new("NVENC H.264 (copy)", [], DesktopDuplication + ToCpu, ["-c:v", "h264_nvenc", .. NvencOptions]),
-        new("CPU H.264", [], DesktopDuplication + ToCpu + ToEvenYuv, X264),
+        new("NVENC H.264 (copy)", [], DesktopDuplication + ToCpu + ScaleOnCpu, ["-c:v", "h264_nvenc", .. NvencOptions]),
+        new("CPU H.264", [], DesktopDuplication + ToCpu + ScaleOnCpu + ToEvenYuv, X264),
         // Last resort where desktop duplication is unavailable (VMs, some remote sessions).
         // Without the probe limits FFmpeg buffers frames before stamping them, which delays video by ~100 ms.
-        new("CPU H.264 (GDI)", ["-probesize", "32", "-analyzeduration", "0", "-f", "gdigrab", "-framerate", "{1}", "-i", "desktop"], "[0:v]null" + ToEvenYuv, X264),
+        new("CPU H.264 (GDI)",
+            ["-probesize", "32", "-analyzeduration", "0", "-f", "gdigrab", "-framerate", "{1}", "-i", "desktop"],
+            "[0:v]null" + ScaleOnCpu + ToEvenYuv, X264),
     ];
 
     /// <summary>Captures a moment into nothing, only to see whether this pipeline works here.</summary>
@@ -69,8 +77,24 @@ public sealed record CapturePipeline(string Name, string[] Input, string Filter,
         ];
     }
 
-    private static string Resolve(string template, AppSettings settings) =>
-        template.Replace("{0}", $"{settings.MonitorIndex}").Replace("{1}", $"{settings.Fps}");
+    private static string Resolve(string template, AppSettings settings)
+    {
+        string gpu = "", cpu = "";
+        if (settings.MaxHeight > 0)
+        {
+            string height = $"'min(ih,{settings.MaxHeight})'"; // Never scale up; -2 keeps the aspect ratio, even width.
+            cpu = $",scale=-2:{height}";
+            // This filter also converts RGB to YUV (BT.601, limited range) but keeps the RGB labels of its
+            // input. Uncorrected, the clip would be played back with wrong colours.
+            gpu = $",scale_d3d11=width=-2:height={height}:format=nv12,setparams=range=tv:colorspace=smpte170m";
+        }
+
+        return template
+            .Replace("{0}", $"{settings.MonitorIndex}")
+            .Replace("{1}", $"{settings.Fps}")
+            .Replace(ScaleOnGpu, gpu)
+            .Replace(ScaleOnCpu, cpu);
+    }
 
     private static IEnumerable<string> Resolve(string[] templates, AppSettings settings) =>
         templates.Select(t => Resolve(t, settings));

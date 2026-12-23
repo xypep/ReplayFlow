@@ -8,8 +8,9 @@ using Timer = System.Threading.Timer;
 namespace ReplayClip;
 
 /// <summary>
-/// Records the default playback device (loopback) or microphone into a track and follows the user when
-/// the default device changes, e.g. when a headset is plugged in.
+/// Records the playback device (loopback) or a microphone into a track. Follows the Windows default, e.g. when
+/// a headset is plugged in, unless a specific device is given. That one is never replaced by another:
+/// while it is unplugged the track stays silent, and recording continues once it is back.
 /// </summary>
 internal sealed class WasapiSource : IDisposable
 {
@@ -18,17 +19,19 @@ internal sealed class WasapiSource : IDisposable
     private readonly Lock _gate = new();
     private readonly AudioTrack _track;
     private readonly DataFlow _flow;
+    private readonly string? _fixedDeviceId;
     private readonly Timer _timer;
     private WasapiCapture? _capture;
     private string? _deviceId;
     private volatile bool _stopped;
     private bool _disposed;
 
-    public WasapiSource(AudioSourceKind kind, AudioTrack track)
+    public WasapiSource(AudioSourceKind kind, AudioTrack track, string? fixedDeviceId = null)
     {
+        _fixedDeviceId = fixedDeviceId;
         _track = track;
         _flow = kind == AudioSourceKind.System ? DataFlow.Render : DataFlow.Capture;
-        _timer = new Timer(_ => FollowDefaultDevice(), null, TimeSpan.Zero, DeviceCheckInterval);
+        _timer = new Timer(_ => FollowDevice(), null, TimeSpan.Zero, DeviceCheckInterval);
     }
 
     public void Dispose()
@@ -41,16 +44,14 @@ internal sealed class WasapiSource : IDisposable
         }
     }
 
-    private void FollowDefaultDevice()
+    private void FollowDevice()
     {
         if (!_gate.TryEnter()) return; // Previous check is still starting a slow device.
         try
         {
             if (_disposed) return;
             using var enumerator = new MMDeviceEnumerator();
-            string? current = enumerator.HasDefaultAudioEndpoint(_flow, Role.Multimedia)
-                ? GetDefaultDeviceId(enumerator)
-                : null;
+            string? current = FindDeviceId(enumerator);
             if (current == _deviceId && !_stopped) return;
 
             StopCapture();
@@ -69,8 +70,16 @@ internal sealed class WasapiSource : IDisposable
         }
     }
 
-    private string GetDefaultDeviceId(MMDeviceEnumerator enumerator)
+    /// <returns>Null if there is currently nothing to record from.</returns>
+    private string? FindDeviceId(MMDeviceEnumerator enumerator)
     {
+        if (_fixedDeviceId is not null)
+        {
+            using MMDevice chosen = enumerator.GetDevice(_fixedDeviceId);
+            return chosen.State == DeviceState.Active ? _fixedDeviceId : null;
+        }
+
+        if (!enumerator.HasDefaultAudioEndpoint(_flow, Role.Multimedia)) return null;
         using MMDevice device = enumerator.GetDefaultAudioEndpoint(_flow, Role.Multimedia);
         return device.ID;
     }

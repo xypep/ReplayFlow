@@ -63,7 +63,10 @@ internal sealed class TrayApp : ApplicationContext
         try
         {
             _buffer = new ReplayBuffer(_settings, _ffmpegPath,
-                (kind, track) => new WasapiSource(kind, track), ChildProcessJob.Add);
+                // Reads the settings on every start, so a new microphone only needs a restart of the sources.
+                (kind, track) => new WasapiSource(kind, track,
+                    kind == AudioSourceKind.Microphone ? _settings.MicrophoneId : null),
+                ChildProcessJob.Add);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -158,7 +161,8 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        bool restart = _settings.RequiresNewBuffer(form.Result) || _buffer is null;
+        bool needsNewBuffer = _settings.RequiresNewBuffer(form.Result) || _buffer is null;
+        bool microphoneChanged = _settings.MicrophoneId != form.Result.MicrophoneId;
         _settings = form.Result;
         ApplyHotkeys();
         try
@@ -170,10 +174,17 @@ internal sealed class TrayApp : ApplicationContext
             Notify("Settings could not be saved", e.Message, ToolTipIcon.Error);
         }
 
-        if (!restart) return;
-        if (_buffer is not null) await _buffer.DisposeAsync();
-        _buffer = null;
-        StartBuffer();
+        if (needsNewBuffer)
+        {
+            if (_buffer is not null) await _buffer.DisposeAsync();
+            _buffer = null;
+            StartBuffer();
+        }
+        else if (microphoneChanged && !_paused)
+        {
+            await _buffer!.StopAsync(); // Keeps what is buffered.
+            _buffer.Start();
+        }
     });
 
     /// <summary>Stopping the capture takes a moment. Prevents a second change from starting meanwhile.</summary>

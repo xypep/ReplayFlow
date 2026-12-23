@@ -24,7 +24,7 @@ Die App läuft als Icon im Tray: rot = Aufnahme läuft, grau = pausiert oder Feh
 | `Ctrl+Shift+F9` | letzte 5 Minuten |
 | `Ctrl+Shift+F10` | letzte 30 Minuten |
 
-- Alles Weitere (Hotkeys, Längen, FPS, Bitrate, Monitor, Ordner, Autostart) unter **Settings...** im Tray-Menü.
+- Alles Weitere (Hotkeys, Längen, FPS, Bitrate, Monitor, Auflösung, Mikrofon, Ordner, Autostart) unter **Settings...** im Tray-Menü.
 - Clips landen in `Videos\ReplayClip`.
 - Der Ton beim Drücken bestätigt den Hotkey; die Benachrichtigung kommt, wenn die Datei fertig ist.
 
@@ -33,6 +33,8 @@ Die App läuft als Icon im Tray: rot = Aufnahme läuft, grau = pausiert oder Feh
 - **Speicherplatz:** Der Puffer liegt auf der Festplatte, nicht im RAM. Bei 20 Mbit/s sind das bis zu ca. 5,2 GB. Er wird beim Beenden gelöscht.
 - **Zwei Tonspuren:** System und Mikrofon sind getrennt. Viele Player und Discord spielen nur die erste Spur ab. Wer Clips direkt teilt, schaltet **Separate tracks** aus, dann werden beide gemischt.
 - **Clip-Länge:** Ein Clip beginnt am letzten Keyframe und kann daher bis zu 2 Sekunden länger sein. Dafür wird das Video ohne Neukodierung kopiert.
+- **Auflösung:** Der gewählte Wert ist die maximale Bildhöhe. Kleinere Monitore werden nie hochskaliert.
+- **Mikrofon:** `Windows default` folgt dem Standardgerät. Ein fest gewähltes Mikrofon wird nie durch ein anderes ersetzt; ist es abgesteckt, bleibt die Spur stumm.
 - **Encoder prüfen:** Das Tray-Menü zeigt den aktiven Encoder. Steht dort `CPU`, läuft NVENC nicht, meist wegen eines veralteten Treibers.
 - **Nicht aufnehmbar:** Kopiergeschützte Inhalte (Netflix usw.), der Sperrbildschirm und UAC-Dialoge.
 

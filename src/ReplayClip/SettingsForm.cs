@@ -5,12 +5,15 @@ namespace ReplayClip;
 internal sealed class SettingsForm : Form
 {
     private const int HotkeySlots = 3;
+    private static readonly int[] Heights = [0, 1440, 1080, 720, 480];
 
     private readonly AppSettings _original;
     private readonly NumericUpDown _buffer = Number(1, 120);
     private readonly NumericUpDown _fps = Number(15, 240);
     private readonly NumericUpDown _bitrate = Number(2, 150);
     private readonly NumericUpDown _monitor = Number(1, 16);
+    private readonly ComboBox _resolution = DropDown(150);
+    private readonly ComboBox _microphoneDevice = DropDown(300);
     private readonly CheckBox _system = Check("System audio");
     private readonly CheckBox _microphone = Check("Microphone");
     private readonly CheckBox _separate = Check("Separate tracks (off = one mixed track)");
@@ -39,6 +42,8 @@ internal sealed class SettingsForm : Form
         LoadValues(settings);
         foreach (NumericUpDown input in (NumericUpDown[])[_buffer, _bitrate]) input.ValueChanged += (_, _) => UpdateEstimate();
         foreach (CheckBox input in (CheckBox[])[_system, _microphone]) input.CheckedChanged += (_, _) => UpdateEstimate();
+        _microphone.CheckedChanged += (_, _) => _microphoneDevice.Enabled = _microphone.Checked;
+        _microphoneDevice.Enabled = _microphone.Checked;
         UpdateEstimate();
     }
 
@@ -58,9 +63,11 @@ internal sealed class SettingsForm : Form
         Row("Frame rate (FPS)", _fps);
         Row("Bitrate (Mbit/s)", _bitrate);
         Row("Monitor", _monitor);
+        Row("Resolution", _resolution);
         Row("", _estimate);
         Row("Audio", _system);
         Row("", _microphone);
+        Row("", _microphoneDevice);
         Row("", _separate);
         for (int i = 0; i < HotkeySlots; i++)
             Row($"Hotkey {i + 1}", Flow(_hotkeys[i], Caption("saves last"), _seconds[i], Caption("seconds")));
@@ -69,7 +76,7 @@ internal sealed class SettingsForm : Form
         Row("", _autostart);
         Row("", new Label
         {
-            Text = "Changing buffer, video, monitor or audio sources clears the current buffer.",
+            Text = "Changing buffer or video settings, or switching an audio source on or off, clears the buffer.",
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
         });
@@ -92,6 +99,8 @@ internal sealed class SettingsForm : Form
         SetValue(_fps, settings.Fps);
         SetValue(_bitrate, settings.BitrateMbps);
         SetValue(_monitor, settings.MonitorIndex + 1);
+        FillResolutions(settings.MaxHeight);
+        FillMicrophones(settings.MicrophoneId);
         _system.Checked = settings.RecordSystemAudio;
         _microphone.Checked = settings.RecordMicrophone;
         _separate.Checked = settings.SeparateAudioTracks;
@@ -112,6 +121,8 @@ internal sealed class SettingsForm : Form
         Fps = (int)_fps.Value,
         BitrateMbps = (int)_bitrate.Value,
         MonitorIndex = (int)_monitor.Value - 1,
+        MaxHeight = ((Choice<int>)_resolution.SelectedItem!).Value,
+        MicrophoneId = ((Choice<string?>)_microphoneDevice.SelectedItem!).Value,
         RecordSystemAudio = _system.Checked,
         RecordMicrophone = _microphone.Checked,
         SeparateAudioTracks = _separate.Checked,
@@ -119,6 +130,33 @@ internal sealed class SettingsForm : Form
         BufferFolder = _bufferFolder.Text.Trim(),
         Hotkeys = [.. _hotkeys.Zip(_seconds, (box, seconds) => new HotkeySetting((int)box.Hotkey, (int)seconds.Value))],
     };
+
+    private void FillResolutions(int selected)
+    {
+        // A value edited into the file by hand is kept as an additional choice.
+        foreach (int height in Heights.Union([selected]))
+        {
+            var choice = new Choice<int>(height, height == 0 ? "Native (monitor)" : $"{height}p");
+            _resolution.Items.Add(choice);
+            if (height == selected) _resolution.SelectedItem = choice;
+        }
+    }
+
+    private void FillMicrophones(string? selected)
+    {
+        _microphoneDevice.Items.Add(new Choice<string?>(null, "Windows default"));
+        foreach ((string id, string name) in Microphones.List())
+            _microphoneDevice.Items.Add(new Choice<string?>(id, name));
+
+        Choice<string?>? current = _microphoneDevice.Items.Cast<Choice<string?>>().FirstOrDefault(c => c.Value == selected);
+        if (current is null)
+        {
+            // Keep the choice while the device is unplugged instead of silently falling back.
+            current = new Choice<string?>(selected, "Selected microphone (not connected)");
+            _microphoneDevice.Items.Add(current);
+        }
+        _microphoneDevice.SelectedItem = current;
+    }
 
     private void SaveAndClose()
     {
@@ -145,6 +183,8 @@ internal sealed class SettingsForm : Form
 
     private static NumericUpDown Number(int min, int max) => new() { Minimum = min, Maximum = max, Width = 70 };
 
+    private static ComboBox DropDown(int width) => new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = width };
+
     private static CheckBox Check(string text) => new() { Text = text, AutoSize = true };
 
     private static Label Caption(string text) => new() { Text = text, AutoSize = true, Anchor = AnchorStyles.Left };
@@ -168,5 +208,10 @@ internal sealed class SettingsForm : Form
             if (dialog.ShowDialog() == DialogResult.OK) target.Text = dialog.SelectedPath;
         };
         return button;
+    }
+
+    private sealed record Choice<T>(T Value, string Text)
+    {
+        public override string ToString() => Text; // Shown by the ComboBox.
     }
 }

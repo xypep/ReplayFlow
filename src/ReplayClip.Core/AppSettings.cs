@@ -13,8 +13,15 @@ public sealed record AppSettings
     public int Fps { get; init; } = 60;
     public int BitrateMbps { get; init; } = 20;
     public int MonitorIndex { get; init; }
+
+    /// <summary>Larger screens are scaled down to this height, smaller ones stay as they are. 0 = never scale.</summary>
+    public int MaxHeight { get; init; }
+
     public bool RecordSystemAudio { get; init; } = true;
     public bool RecordMicrophone { get; init; } = true;
+
+    /// <summary>WASAPI device ID; null follows the Windows default.</summary>
+    public string? MicrophoneId { get; init; }
 
     /// <summary>False mixes both sources into one track (players like Discord only play the first).</summary>
     public bool SeparateAudioTracks { get; init; } = true;
@@ -33,11 +40,14 @@ public sealed record AppSettings
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ReplayClip", "settings.json");
 
-    /// <summary>Changing any of these requires restarting the capture, which empties the buffer.</summary>
+    /// <summary>
+    /// Whether switching to <paramref name="other"/> empties the buffer. The microphone is not part of this,
+    /// because its track simply continues with a different device.
+    /// </summary>
     public bool RequiresNewBuffer(AppSettings other) =>
-        (BufferMinutes, Fps, BitrateMbps, MonitorIndex, RecordSystemAudio, RecordMicrophone, BufferFolder) !=
-        (other.BufferMinutes, other.Fps, other.BitrateMbps, other.MonitorIndex, other.RecordSystemAudio,
-            other.RecordMicrophone, other.BufferFolder);
+        (BufferMinutes, Fps, BitrateMbps, MonitorIndex, MaxHeight, RecordSystemAudio, RecordMicrophone, BufferFolder) !=
+        (other.BufferMinutes, other.Fps, other.BitrateMbps, other.MonitorIndex, other.MaxHeight,
+            other.RecordSystemAudio, other.RecordMicrophone, other.BufferFolder);
 
     /// <summary>Approximate disk usage of a full buffer (video plus uncompressed audio).</summary>
     public long EstimatedBufferBytes
@@ -77,6 +87,8 @@ public sealed record AppSettings
             Fps = Math.Clamp(Fps, 15, 240),
             BitrateMbps = Math.Clamp(BitrateMbps, 2, 150),
             MonitorIndex = Math.Clamp(MonitorIndex, 0, 15),
+            MaxHeight = MaxHeight <= 0 ? 0 : Math.Clamp(MaxHeight / 2 * 2, 240, 4320), // Encoders need even sizes.
+            MicrophoneId = string.IsNullOrWhiteSpace(MicrophoneId) ? null : MicrophoneId,
             ClipFolder = string.IsNullOrWhiteSpace(ClipFolder) ? defaults.ClipFolder : ClipFolder,
             BufferFolder = string.IsNullOrWhiteSpace(BufferFolder) ? defaults.BufferFolder : BufferFolder,
             Hotkeys = Hotkeys?.Where(h => h is { Seconds: > 0 }).ToList() ?? defaults.Hotkeys,

@@ -20,6 +20,15 @@ public sealed class AppSettingsTests
         Assert.False(settings.RequiresNewBuffer(loaded));
     }
 
+    [Fact]
+    public void RequiresNewBuffer_OnlyForChangesThatAffectTheRecording()
+    {
+        var settings = new AppSettings();
+
+        Assert.True(settings.RequiresNewBuffer(settings with { MaxHeight = 1080 }));
+        Assert.False(settings.RequiresNewBuffer(settings with { MicrophoneId = "other" }));
+    }
+
     [Theory]
     [InlineData("not json")]
     [InlineData("null")]

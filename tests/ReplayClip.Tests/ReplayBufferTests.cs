@@ -12,7 +12,7 @@ public sealed class ReplayBufferTests : IDisposable
 {
     private static readonly CapturePipeline Broken = new("Broken", [], "nosuchfilter", ["-c:v", "libx264"]);
     private static readonly CapturePipeline Synthetic = new("Synthetic", [],
-        "testsrc2=size=320x180:rate={1},realtime,format=yuv420p", ["-c:v", "libx264", "-preset", "ultrafast"]);
+        "testsrc2=size=320x180:rate={1},realtime" + CapturePipeline.ScaleOnCpu + ",format=yuv420p", ["-c:v", "libx264", "-preset", "ultrafast"]);
 
     private readonly TempFolder _folder = new();
     private readonly List<Process> _processes = [];
@@ -34,6 +34,20 @@ public sealed class ReplayBufferTests : IDisposable
         Assert.Equal(expectedAudioStreams, Probe(clip, "-select_streams a -show_entries stream=index").Length);
         Assert.Empty(Directory.GetFiles(_folder.Path, "export_*", SearchOption.AllDirectories));
         Assert.Empty(Directory.GetFiles(_folder.File("clips"), "*.partial"));
+    }
+
+    [Theory]
+    [InlineData(0, "320,180")]
+    [InlineData(90, "160,90")]
+    [InlineData(1080, "320,180")] // Never scaled up.
+    public async Task MaxHeight_ScalesDownOnly(int maxHeight, string expectedSize)
+    {
+        await using ReplayBuffer buffer = CreateBuffer(maxHeight);
+        await RecordAsync(buffer, TimeSpan.FromSeconds(1));
+
+        string clip = await buffer.SaveClipAsync(TimeSpan.FromSeconds(1), _folder.File("clips"), true);
+
+        Assert.Equal([expectedSize], Probe(clip, "-select_streams v -show_entries stream=width,height"));
     }
 
     [Fact]
@@ -86,8 +100,8 @@ public sealed class ReplayBufferTests : IDisposable
     }
 
     // The broken pipeline comes first, so every test also covers the fallback.
-    private ReplayBuffer CreateBuffer() => new(
-        new AppSettings { Fps = 30, BitrateMbps = 2, BufferFolder = _folder.Path }, "ffmpeg",
+    private ReplayBuffer CreateBuffer(int maxHeight = 0) => new(
+        new AppSettings { Fps = 30, BitrateMbps = 2, MaxHeight = maxHeight, BufferFolder = _folder.Path }, "ffmpeg",
         (_, track) => new ToneSource(track),
         process => { lock (_processes) _processes.Add(process); },
         [Broken, Synthetic]);
