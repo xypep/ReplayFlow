@@ -1,11 +1,11 @@
 > [!NOTE]
 > **Vibe-coded Projekt** – Dieses Projekt wurde größtenteils mit KI-Unterstützung entwickelt. Der Code funktioniert für meinen Anwendungsfall, ist aber nicht professionell geprüft. Nutzung auf eigene Verantwortung.
 
-# ReplayClip
+# Replayflow
 
 Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauerhaft die letzten 30 Minuten auf und speichert per Hotkey einen Clip, ohne Account, Upload und Internet.
 
-![Version](https://img.shields.io/badge/version-2.1.0-blue)
+![Version](https://img.shields.io/badge/version-2.2.0-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey)
 
 ---
@@ -65,23 +65,24 @@ Es gibt noch kein Release: [RELEASE-LINK]
 ### Option B – Aus dem Quellcode bauen
 
 ```powershell
-git clone https://github.com/xypep/www.git ReplayClip
-cd ReplayClip
+git clone https://github.com/xypep/www.git Replayflow
+cd Replayflow
 powershell -ExecutionPolicy Bypass -File build.ps1
-.\dist\ReplayClip.exe
+.\dist\Replayflow.exe
 ```
 
-Der Build ist erst fertig, wenn am Ende `Done: ...\dist\ReplayClip.exe` steht.
+Der Build ist erst fertig, wenn am Ende `Done: ...\dist\Replayflow.exe` steht.
 
-**Aktualisieren:** ReplayClip über `Exit` im Tray-Menü beenden, dann im selben Ordner:
+**Aktualisieren:** Replayflow über `Exit` im Tray-Menü beenden, dann im selben Ordner:
 
 ```powershell
 git checkout main
 git pull
 powershell -ExecutionPolicy Bypass -File build.ps1
-.\dist\ReplayClip.exe
+.\dist\Replayflow.exe
 ```
 
+- **Umstieg von ReplayClip:** So hieß die App bis Version 2.1. Alte Version vorher über `Exit` beenden. Replayflow übernimmt beim ersten Start Einstellungen, Stats und Autostart. Vorhandene Clips bleiben im bisherigen Ordner.
 - **Ohne .NET auf dem Ziel-PC:** `build.ps1 -SelfContained` packt die Runtime mit ein.
 - **Verschieben:** immer den ganzen Ordner `dist`, nicht nur die `.exe`.
 - **`build.ps1` ist nicht vorhanden:** Der Ordner ist veraltet oder du bist im falschen. Nach `git pull` muss `dir` die Datei zeigen.
@@ -90,9 +91,9 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 <summary>Aufbau des Quellcodes</summary>
 
 ```text
-src/ReplayClip.Core    Puffer, FFmpeg-Steuerung, Export, Schnitt, Stats (plattformneutral, getestet)
-src/ReplayClip         Recorder: Tray, Hotkeys, WASAPI-Audio
-src/ReplayClip.UI      Fenster (WPF): Record, Clips, Editor, Stats, Settings
+src/Replayflow.Core    Puffer, FFmpeg-Steuerung, Export, Schnitt, Stats (plattformneutral, getestet)
+src/Replayflow         Recorder: Tray, Hotkeys, WASAPI-Audio
+src/Replayflow.UI      Fenster (WPF): Record, Clips, Editor, Stats, Settings
 tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe im PATH)
 ```
 
@@ -106,11 +107,11 @@ tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe i
 
 ## Nutzung
 
-1. `ReplayClip.exe` starten. Die Aufnahme beginnt sofort, und das Fenster öffnet sich.
+1. `Replayflow.exe` starten. Die Aufnahme beginnt sofort, und das Fenster öffnet sich.
 2. Im Tab **Record** prüfen, ob bei `Encoder` NVENC steht.
 3. Beim Spielen das Fenster schließen. Die Aufnahme läuft im Tray weiter (grün = nimmt auf, grau = pausiert oder Fehler).
 4. Nach einer guten Szene den Hotkey drücken. Der Ton bestätigt den Druck, die Meldung `Clip saved` kommt, sobald die Datei fertig ist.
-5. Den Clip im Tab **Clips** ansehen, kürzen oder löschen. Die Dateien liegen in `Videos\ReplayClip`.
+5. Den Clip im Tab **Clips** ansehen, kürzen oder löschen. Die Dateien liegen in `Videos\Replayflow`.
 
 | Hotkey / Befehl | Funktion |
 |-----------------|----------|
@@ -145,23 +146,23 @@ tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe i
 
 ### Anti-Cheat
 
-ReplayClip nimmt den Bildschirm auf, nicht das Spiel. Es gibt keine DLL-Injection, kein Overlay, keinen Zugriff auf Spielprozesse oder deren Speicher, keinen Treiber und keine Admin-Rechte. Hotkeys laufen über das normale `RegisterHotKey`.
+Replayflow nimmt den Bildschirm auf, nicht das Spiel. Es gibt keine DLL-Injection, kein Overlay, keinen Zugriff auf Spielprozesse oder deren Speicher, keinen Treiber und keine Admin-Rechte. Hotkeys laufen über das normale `RegisterHotKey`.
 
 | Anti-Cheat | Stand (Dezember 2026) |
 |---|---|
 | BattlEye | FAQ: kein Bann für Nicht-Cheat-Programme wie Fraps oder Overlays |
-| VAC / CS2 Trusted Mode | Blockiert fremde Dateien im Spiel; ReplayClip lädt dort keine |
+| VAC / CS2 Trusted Mode | Blockiert fremde Dateien im Spiel; Replayflow lädt dort keine |
 | Vanguard | Geht gegen Speicherzugriffe vor; eine Allowlist gibt es laut Riot nicht |
 | FACEIT | Unterstützt offizielles OBS; zu Desktop-Aufnahme keine Aussage gefunden |
 | EAC, RICOCHET | Keine offizielle Aussage gefunden |
 
-Eine Garantie ist das nicht: Kein Hersteller hat ReplayClip freigegeben, und mit laufenden Anti-Cheats wurde es nicht getestet. Regeln einzelner Turniere können Aufnahmesoftware zusätzlich einschränken.
+Eine Garantie ist das nicht: Kein Hersteller hat Replayflow freigegeben, und mit laufenden Anti-Cheats wurde es nicht getestet. Regeln einzelner Turniere können Aufnahmesoftware zusätzlich einschränken.
 
 ---
 
 ## Konfiguration
 
-Alles lässt sich im Tab **Settings** ändern. Gespeichert wird in `%APPDATA%\ReplayClip\settings.json`.
+Alles lässt sich im Tab **Settings** ändern. Gespeichert wird in `%APPDATA%\Replayflow\settings.json`.
 
 | Einstellung | Standard | Hinweis |
 |---|---|---|
@@ -184,7 +185,7 @@ Weitere Dateien im selben Ordner: `stats.json` (Stats, unter 50 KB pro Jahr) und
 ## Bekannte Probleme
 
 - **Clip beginnt bis zu 2 Sekunden früher:** Video wird ohne Neukodierung kopiert und kann nur an einem Keyframe beginnen. Dafür geht es schnell und verlustfrei.
-- **`Encoder` zeigt `CPU`:** NVENC läuft nicht, meist wegen eines veralteten Treibers. Treiber aktualisieren und ReplayClip neu starten.
+- **`Encoder` zeigt `CPU`:** NVENC läuft nicht, meist wegen eines veralteten Treibers. Treiber aktualisieren und Replayflow neu starten.
 - **Schwarzes oder fehlendes Bild:** Kopiergeschützte Inhalte (Netflix usw.), der Sperrbildschirm und UAC-Dialoge lassen sich nicht aufnehmen.
 - **Hotkey reagiert nicht:** Er gehört einem anderen Programm. Die Statusleiste zeigt das an; im Tab **Settings** einen anderen wählen.
 

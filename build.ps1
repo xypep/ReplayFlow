@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds ReplayClip into dist\. Needs internet access for NuGet packages and, unless a suitable FFmpeg is
+    Builds Replayflow into dist\. Needs internet access for NuGet packages and, unless a suitable FFmpeg is
     already installed, for FFmpeg. The app itself never does.
 .PARAMETER SelfContained
     Bundles the .NET runtime, so the target PC needs nothing installed. Adds about 110 MB.
@@ -36,7 +36,7 @@ function Copy-InstalledFfmpeg {
         return $true
     }
     Remove-Item $ffmpeg
-    Write-Host "The installed FFmpeg lacks features ReplayClip needs: $($installed.Source)"
+    Write-Host "The installed FFmpeg lacks features Replayflow needs: $($installed.Source)"
     return $false
 }
 
@@ -82,11 +82,14 @@ if (-not (Test-Path $ffmpeg)) {
 }
 
 $mode = if ($SelfContained) { '--self-contained' } else { '--no-self-contained' }
-foreach ($name in 'ReplayClip', 'ReplayClip.UI') {
+foreach ($name in 'Replayflow', 'Replayflow.UI') {
     $project = Join-Path (Join-Path (Join-Path $PSScriptRoot 'src') $name) "$name.csproj"
     dotnet publish $project -c Release -r win-x64 $mode -o $dist -p:DebugType=none
-    if ($LASTEXITCODE -ne 0) { throw "Building $name failed. If ReplayClip is running, exit it first." }
+    if ($LASTEXITCODE -ne 0) { throw "Building $name failed. If Replayflow is running, exit it first." }
 }
 
+# The app used to be called ReplayClip. Its old programs would otherwise stay next to the new ones.
+Get-ChildItem $dist -Filter 'ReplayClip*' | Remove-Item
+
 Copy-Item $ffmpeg $dist -Force
-Write-Host "Done: $(Join-Path $dist 'ReplayClip.exe')"
+Write-Host "Done: $(Join-Path $dist 'Replayflow.exe')"
