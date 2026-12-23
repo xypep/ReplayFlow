@@ -44,7 +44,17 @@
                                 <TextBlock Text="Buffer" Style="{StaticResource CardTitle}" />
                             </DockPanel>
                             <Border Style="{StaticResource Divider}" />
+                            <DockPanel Height="30" Margin="0,0,0,8">
+                                <Border DockPanel.Dock="Right" Style="{StaticResource SegmentFrame}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="OnDisk" Style="{StaticResource Segment}" Content="Disk" />
+                                        <RadioButton Style="{StaticResource Segment}" Content="RAM" IsChecked="{Binding BufferInRam}" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="Keep it in" Style="{StaticResource FieldLabel}" />
+                            </DockPanel>
                             <TextBlock x:Name="Estimate" Style="{StaticResource Hint}" />
+                            <TextBlock x:Name="MemoryHint" Style="{StaticResource Hint}" Margin="0,8,0,0" />
                         </StackPanel>
                     </Border>
 
@@ -65,7 +75,11 @@
                             </DockPanel>
                             <DockPanel Margin="0,0,0,8">
                                 <c:NumberBox DockPanel.Dock="Right" Value="{Binding BitrateMbps}" Minimum="2" Maximum="150" />
-                                <TextBlock Text="Bitrate (Mbit/s)" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="BitrateLabel" Style="{StaticResource FieldLabel}" />
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,8" ToolTip="Same quality in every scene. Calm ones take less space, and the bitrate is only the limit.">
+                                <CheckBox DockPanel.Dock="Right" IsChecked="{Binding ConstantQuality}" />
+                                <TextBlock Text="Save space in calm scenes" Style="{StaticResource FieldLabel}" />
                             </DockPanel>
                             <TextBlock x:Name="BitrateHint" Style="{StaticResource Hint}" Foreground="{StaticResource Warning}" Margin="0,0,0,8" />
                             <DockPanel>

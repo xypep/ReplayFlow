@@ -42,6 +42,7 @@ public sealed class FfmpegProcess : IDisposable
     }
 
     public StreamReader Output => _process.StandardOutput;
+    public Stream Input => _process.StandardInput.BaseStream;
 
     public string Log
     {

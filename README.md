@@ -5,7 +5,7 @@
 
 Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauerhaft die letzten 30 Minuten auf und speichert per Hotkey einen Clip, ohne Account, Upload und Internet.
 
-![Version](https://img.shields.io/badge/version-2.4.0-blue)
+![Version](https://img.shields.io/badge/version-2.5.0-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey)
 
 ---
@@ -97,7 +97,7 @@ src/Replayflow.UI      Fenster (WPF): Record, Clips, Editor, Stats, Settings
 tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe im PATH)
 ```
 
-- FFmpeg greift den Bildschirm per Desktop Duplication ab und schreibt 2-Sekunden-Segmente. Der Ton liegt separat als PCM, beide teilen sich eine monotone Uhr.
+- FFmpeg greift den Bildschirm per Desktop Duplication ab und schreibt 2-Sekunden-Segmente, als Dateien oder direkt in den RAM. Der Ton liegt separat als PCM, beide teilen sich eine monotone Uhr.
 - Beim Hotkey werden die passenden Segmente zusammengefügt. Nur der Ton wird dabei kodiert.
 - Recorder und Fenster sprechen über eine lokale Named Pipe, die nur der eigene Benutzer öffnen kann.
 
@@ -141,7 +141,7 @@ tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe i
 > Aufgenommen wird der **ganze Monitor**, nicht nur das Spiel, dazu standardmäßig System-Audio und Mikrofon. Private Chats, Passwörter und die Stimmen anderer können also in Clips landen. Vor dem Teilen ansehen.
 
 > [!IMPORTANT]
-> - **SSD-Abnutzung:** Bei 20 Mbit/s schreibt die App ca. 10 GB pro Stunde, unabhängig von der Pufferlänge. Weniger wird es über die Bitrate: Für 720p reichen meist 8 Mbit/s, das halbiert die Menge.
+> - **SSD-Abnutzung:** Bei 20 Mbit/s schreibt die App bis zu ca. 10 GB pro Stunde, unabhängig von der Pufferlänge. Mit `Keep it in: RAM` ist es fast nichts. Sonst hilft eine niedrigere Bitrate: Für 720p reichen meist 8 Mbit/s, das halbiert die Menge.
 > - **Internet** braucht nur der Build (NuGet und eventuell FFmpeg), nicht die App.
 
 ### Anti-Cheat
@@ -166,12 +166,14 @@ Alles lässt sich im Tab **Settings** ändern. Gespeichert wird in `%APPDATA%\Re
 
 | Einstellung | Standard | Hinweis |
 |---|---|---|
-| Buffer | 30 min | 1 bis 120 min, bei 20 Mbit/s bis zu ca. 5,2 GB auf der Festplatte |
+| Buffer | 30 min | 1 bis 120 min, bei 20 Mbit/s bis zu ca. 5,2 GB |
+| Keep it in | Disk | `RAM` schont die SSD: Geschrieben werden nur gespeicherte Clips. Der Buffer belegt dann entsprechend viel RAM und gibt bei Knappheit seine ältesten Minuten ab. |
 | SSDs: Endurance (TBW) | 100 | Pro SSD, Wert aus dem Datenblatt. Der Standard ist absichtlich vorsichtig. Nur für den Tab **Stats** |
 | SSDs: Already written (TB) | 0 | Pro SSD, z. B. `Total Host Writes` aus CrystalDiskInfo. Erst damit zeigt **Stats**, wie viele Jahre noch bleiben. |
 | Resolution | Native | maximale Bildhöhe, kleinere Monitore werden nie hochskaliert |
 | Frames per second | 60 | 15 bis 240 |
-| Bitrate | 20 Mbit/s | 2 bis 150 Mbit/s |
+| Bitrate limit | 20 Mbit/s | 2 bis 150 Mbit/s |
+| Save space in calm scenes | ON | Gleichbleibende Qualität, ruhige Szenen brauchen weniger Platz. `OFF`: Die Bitrate ist der Durchschnitt. |
 | Monitor | 1 | |
 | System audio / Microphone | ON | |
 | Microphone (Gerät) | Windows default | Ein fest gewähltes Gerät wird nie ersetzt. Ist es abgesteckt, bleibt die Spur stumm. |
@@ -181,7 +183,7 @@ Alles lässt sich im Tab **Settings** ändern. Gespeichert wird in `%APPDATA%\Re
 | Message after saving | ON | Meldung `Clip saved`. Fehler werden immer gezeigt. |
 | Start with Windows | OFF | startet ohne Fenster im Tray |
 
-Weitere Dateien im selben Ordner: `stats.json` (Stats, unter 50 KB pro Jahr) und `crash.log` (unerwartete Fehler).
+Weitere Dateien im selben Ordner: `stats.json` (Stats, unter 70 KB pro Jahr) und `crash.log` (unerwartete Fehler).
 
 ---
 

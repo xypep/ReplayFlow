@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Microsoft.Win32;
 using Replayflow.Core;
 
@@ -11,6 +12,9 @@ public partial class SettingsView : UserControl
 {
     /// <summary>Usually enough for 720p at 60 FPS.</summary>
     private const int SmallVideoBitrate = 8;
+
+    /// <summary>What should at least remain free for a game that is started later.</summary>
+    private const long MemoryForGame = 8_000_000_000;
 
     private readonly IShell _shell;
     private readonly IReadOnlyList<PhysicalDrive> _drives = PhysicalDrive.List();
@@ -36,25 +40,46 @@ public partial class SettingsView : UserControl
         DriveCard.Visibility = _model.Drives.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         DataContext = _model;
         Mixed.IsChecked = !_model.SeparateAudioTracks;
+        OnDisk.IsChecked = !_model.BufferInRam;
         ShowState();
     }
 
     private void ShowState()
     {
         AppSettings settings = _model.ToSettings();
-        Estimate.Text = $"Uses up to {Format.Size(settings.EstimatedBufferBytes)} of disk space and writes about " +
-                        $"{Format.Size(settings.EstimatedBytesPerHour)} per hour.";
+        string upTo = settings.ConstantQuality ? "up to" : "about";
+        Estimate.Text = settings.BufferInRam
+            ? $"Uses up to {Format.Size(settings.EstimatedBufferBytes)} of RAM. Only saved clips are written to the disk."
+            : $"Uses up to {Format.Size(settings.EstimatedBufferBytes)} of disk space and writes {upTo} " +
+              $"{Format.Size(settings.EstimatedBytesPerHour)} per hour.";
+        ShowMemory(settings);
+        BitrateLabel.Text = settings.ConstantQuality ? "Bitrate limit (Mbit/s)" : "Bitrate (Mbit/s)";
         BitrateHint.Visibility = settings.MaxHeight is > 0 and <= 720 && settings.BitrateMbps > SmallVideoBitrate
             ? Visibility.Visible
             : Visibility.Collapsed;
         BitrateHint.Text = $"{SmallVideoBitrate} Mbit/s are usually enough for {settings.MaxHeight}p and write far less.";
-        BufferHint.Text = DriveModel.DescribeBetterBuffer(settings.BufferFolder, _drives);
+        BufferHint.Text = DriveModel.DescribeBetterBuffer(settings, _drives);
         BufferHint.Visibility = BufferHint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ApplyBar.Visibility = IsDirty ? Visibility.Visible : Visibility.Collapsed;
         ApplyBar.IsEnabled = !_isApplying;
         ApplyHint.Text = _isApplying ? "Applying..."
             : _shell.Settings.RequiresNewBuffer(settings) ? "Applying these changes clears the current buffer."
             : "Unsaved changes. The buffer is kept.";
+    }
+
+    /// <summary>Only before the change: afterwards the buffer itself is part of the memory in use.</summary>
+    private void ShowMemory(AppSettings settings)
+    {
+        bool isNew = settings.BufferInRam && !_shell.Settings.BufferInRam;
+        MemoryHint.Visibility = isNew ? Visibility.Visible : Visibility.Collapsed;
+        if (!isNew) return;
+
+        long available = SystemMemory.GetAvailableBytes();
+        bool isEnough = available - settings.EstimatedBufferBytes > MemoryForGame;
+        MemoryHint.Text = $"{Format.Size(available)} of RAM are free now. " + (isEnough
+            ? "If it gets short, the buffer gives up its oldest part."
+            : "That is little next to a game. A shorter buffer or a lower bitrate needs less.");
+        MemoryHint.Foreground = (Brush)FindResource(isEnough ? "TextDim" : "Warning");
     }
 
     private void OnDiscard(object sender, RoutedEventArgs e) => Reset();

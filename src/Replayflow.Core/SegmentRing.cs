@@ -1,10 +1,11 @@
 namespace Replayflow.Core;
 
+/// <param name="Name">Of the chunk in the <see cref="IChunkStore"/>.</param>
 /// <param name="Format">Codec and resolution. Only segments of equal format can be joined without re-encoding.</param>
-public sealed record VideoSegment(string Path, TimeSpan Start, TimeSpan End, string Format);
+public sealed record VideoSegment(string Name, TimeSpan Start, TimeSpan End, string Format);
 
 /// <summary>Ordered list of finished video segments. Not thread-safe; <see cref="ReplayBuffer"/> guards it.</summary>
-public sealed class SegmentRing
+public sealed class SegmentRing(IChunkStore store)
 {
     /// <summary>
     /// A capture restart (e.g. a game switching to fullscreen) leaves a short gap that is bridged by a
@@ -14,6 +15,7 @@ public sealed class SegmentRing
 
     private readonly List<VideoSegment> _segments = [];
 
+    public TimeSpan? FirstStart => _segments.Count == 0 ? null : _segments[0].Start;
     public TimeSpan? LastEnd => _segments.Count == 0 ? null : _segments[^1].End;
 
     public void Add(VideoSegment segment) => _segments.Add(segment);
@@ -42,7 +44,7 @@ public sealed class SegmentRing
         {
             try
             {
-                File.Delete(_segments[expired].Path);
+                store.Delete(_segments[expired].Name);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

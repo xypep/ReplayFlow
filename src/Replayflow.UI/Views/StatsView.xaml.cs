@@ -107,7 +107,7 @@ public partial class StatsView : UserControl
             .Select(g => CreateRow(g.Key, [.. g], today))];
         Drives.ItemsSource = rows;
         NoDrives.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        string hint = DriveModel.DescribeBetterBuffer(_shell.Settings.BufferFolder, _drives);
+        string hint = DriveModel.DescribeBetterBuffer(_shell.Settings, _drives);
         BufferHint.Text = $"{hint} Change it in the settings under Folders.";
         BufferHint.Visibility = hint.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

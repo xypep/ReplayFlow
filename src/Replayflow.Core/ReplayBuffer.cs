@@ -16,8 +16,13 @@ public sealed class ReplayBuffer : IAsyncDisposable
     // WASAPI hands over samples up to ~100 ms after they were played.
     private static readonly TimeSpan AudioLatency = TimeSpan.FromMilliseconds(150);
 
+    /// <summary>Left to the game and Windows, which would otherwise move memory to the disk.</summary>
+    private const long MemoryReserve = 1_000_000_000;
+
     private readonly Lock _gate = new();
-    private readonly SegmentRing _ring = new();
+    private readonly IChunkStore _store;
+    private readonly SegmentRing _ring;
+    private readonly Func<long> _availableMemory;
     private readonly SemaphoreSlim _exportQueue = new(1, 1);
     private readonly Dictionary<AudioSourceKind, AudioTrack> _tracks = [];
     private readonly List<IDisposable> _audioSources = [];
@@ -31,8 +36,10 @@ public sealed class ReplayBuffer : IAsyncDisposable
     private long _countedAudioBytes;
     private volatile RecorderStatus _status = new(RecorderState.Stopped);
 
+    /// <param name="availableMemory">Free bytes; only asked for a buffer in memory. Null means there is always enough.</param>
     public ReplayBuffer(AppSettings settings, string ffmpegPath, AudioSourceFactory audioSourceFactory,
-        Action<Process>? onProcessStarted = null, IReadOnlyList<CapturePipeline>? pipelines = null)
+        Action<Process>? onProcessStarted = null, IReadOnlyList<CapturePipeline>? pipelines = null,
+        Func<long>? availableMemory = null)
     {
         _audioSourceFactory = audioSourceFactory;
         _length = TimeSpan.FromMinutes(settings.BufferMinutes);
@@ -40,12 +47,16 @@ public sealed class ReplayBuffer : IAsyncDisposable
         Directory.CreateDirectory(_folder);
         DeleteLeftovers(_folder);
 
-        TimeSpan origin = MonoClock.Now;
-        if (settings.RecordSystemAudio) _tracks[AudioSourceKind.System] = new(_folder, "System", origin);
-        if (settings.RecordMicrophone) _tracks[AudioSourceKind.Microphone] = new(_folder, "Microphone", origin);
+        _store = settings.BufferInRam ? new MemoryStore() : new FileStore(_folder);
+        _ring = new SegmentRing(_store);
+        _availableMemory = availableMemory ?? (() => long.MaxValue);
 
-        _exporter = new ClipExporter(ffmpegPath, _folder, onProcessStarted);
-        _recorder = new VideoRecorder(ffmpegPath, settings, _folder, pipelines ?? CapturePipeline.Defaults, onProcessStarted);
+        TimeSpan origin = MonoClock.Now;
+        if (settings.RecordSystemAudio) _tracks[AudioSourceKind.System] = new(_store, "System", origin);
+        if (settings.RecordMicrophone) _tracks[AudioSourceKind.Microphone] = new(_store, "Microphone", origin);
+
+        _exporter = new ClipExporter(ffmpegPath, _store, _folder, onProcessStarted);
+        _recorder = new VideoRecorder(ffmpegPath, settings, _store, pipelines ?? CapturePipeline.Defaults, onProcessStarted);
         _recorder.SegmentCompleted += segment =>
         {
             lock (_gate) _ring.Add(segment);
@@ -144,16 +155,23 @@ public sealed class ReplayBuffer : IAsyncDisposable
         await _pruneTimer.DisposeAsync();
         while (HasPendingExports) await Task.Delay(50); // They still need the buffered files.
         foreach (AudioTrack track in _tracks.Values) track.Dispose();
+        (_store as IDisposable)?.Dispose();
         DeleteLeftovers(_folder);
     }
 
     private void CountSegment(VideoSegment segment)
     {
+        if (_store is not FileStore files)
+        {
+            Written?.Invoke(segment.End - segment.Start, 0);
+            return;
+        }
+
         long audioBytes = _tracks.Values.Sum(t => t.BytesWritten);
         long bytes = audioBytes - _countedAudioBytes;
         _countedAudioBytes = audioBytes;
 
-        var file = new FileInfo(segment.Path);
+        var file = new FileInfo(files.PathOf(segment.Name));
         if (file.Exists) bytes += file.Length;
         Written?.Invoke(segment.End - segment.Start, bytes);
     }
@@ -183,6 +201,12 @@ public sealed class ReplayBuffer : IAsyncDisposable
         {
             if (_pendingExports > 0) return;
             TimeSpan limit = MonoClock.Now - _length - PruneInterval;
+            if (_store is MemoryStore && _availableMemory() < MemoryReserve && _ring is { FirstStart: { } first, LastEnd: { } last })
+            {
+                // The game matters more than the oldest minutes. Repeated until there is enough.
+                TimeSpan shortened = first + (last - first) / 4;
+                if (shortened > limit) limit = shortened;
+            }
             _ring.Prune(limit);
             try
             {

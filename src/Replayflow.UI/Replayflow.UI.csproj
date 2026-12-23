@@ -5,7 +5,7 @@
     <ApplicationIcon>..\Replayflow\app.ico</ApplicationIcon>
     <UseWPF>true</UseWPF>
     <RootNamespace>Replayflow.UI</RootNamespace>
-    <Version>2.4.0</Version>
+    <Version>2.5.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>

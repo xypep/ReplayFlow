@@ -54,8 +54,8 @@ public sealed class DriveModel(PhysicalDrive drive, DriveSetting setting) : Obse
     }
 
     /// <returns>Empty if the buffer is fine where it is.</returns>
-    public static string DescribeBetterBuffer(string bufferFolder, IReadOnlyList<PhysicalDrive> drives) =>
-        PhysicalDrive.FindBetterForBuffer(bufferFolder, drives) is { } better
+    public static string DescribeBetterBuffer(AppSettings settings, IReadOnlyList<PhysicalDrive> drives) =>
+        !settings.BufferInRam && PhysicalDrive.FindBetterForBuffer(settings.BufferFolder, drives) is { } better
             ? $"{better.Letters} is an NVMe SSD and usually the better place for the buffer."
             : "";
 }
@@ -71,7 +71,7 @@ public sealed class SettingsModel : Observable
     private Choice<int> _height;
     private Choice<string?> _microphone;
     private Choice<NotificationSound> _sound;
-    private bool _recordSystemAudio, _recordMicrophone, _separateAudioTracks, _showSavedMessage, _autostart;
+    private bool _constantQuality, _bufferInRam, _recordSystemAudio, _recordMicrophone, _separateAudioTracks, _showSavedMessage, _autostart;
     private string _clipFolder, _bufferFolder;
 
     public SettingsModel(AppSettings settings, IReadOnlyList<(string Id, string Name)> microphones,
@@ -81,6 +81,8 @@ public sealed class SettingsModel : Observable
         _bufferMinutes = settings.BufferMinutes;
         _fps = settings.Fps;
         _bitrateMbps = settings.BitrateMbps;
+        _constantQuality = settings.ConstantQuality;
+        _bufferInRam = settings.BufferInRam;
         _monitor = settings.MonitorIndex + 1;
         _recordSystemAudio = settings.RecordSystemAudio;
         _recordMicrophone = settings.RecordMicrophone;
@@ -119,6 +121,8 @@ public sealed class SettingsModel : Observable
     public int BufferMinutes { get => _bufferMinutes; set => Set(ref _bufferMinutes, value); }
     public int Fps { get => _fps; set => Set(ref _fps, value); }
     public int BitrateMbps { get => _bitrateMbps; set => Set(ref _bitrateMbps, value); }
+    public bool ConstantQuality { get => _constantQuality; set => Set(ref _constantQuality, value); }
+    public bool BufferInRam { get => _bufferInRam; set => Set(ref _bufferInRam, value); }
     public int Monitor { get => _monitor; set => Set(ref _monitor, value); }
     public Choice<int> Height { get => _height; set => Set(ref _height, value); }
     public Choice<string?> Microphone { get => _microphone; set => Set(ref _microphone, value); }
@@ -136,6 +140,8 @@ public sealed class SettingsModel : Observable
         BufferMinutes = BufferMinutes,
         Fps = Fps,
         BitrateMbps = BitrateMbps,
+        ConstantQuality = ConstantQuality,
+        BufferInRam = BufferInRam,
         MonitorIndex = Monitor - 1,
         MaxHeight = Height.Value,
         // Sorted, so that plugging in a drive does not look like a change. Drives that are not connected keep theirs.

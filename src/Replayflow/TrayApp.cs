@@ -122,7 +122,8 @@ internal sealed class TrayApp : ApplicationContext
                 // Reads the settings on every start, so a new microphone only needs a restart of the sources.
                 (kind, track) => new WasapiSource(kind, track,
                     kind == AudioSourceKind.Microphone ? _settings.MicrophoneId : null),
-                ChildProcessJob.Add);
+                ChildProcessJob.Add,
+                availableMemory: SystemMemory.GetAvailableBytes);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -303,6 +304,7 @@ internal sealed class TrayApp : ApplicationContext
 
     private void WarnIfDiskIsTooSmall()
     {
+        if (_settings.BufferInRam) return;
         try
         {
             string root = Path.GetPathRoot(Path.GetFullPath(_settings.BufferFolder))!;

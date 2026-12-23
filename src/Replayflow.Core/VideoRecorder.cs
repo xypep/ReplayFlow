@@ -16,13 +16,15 @@ public sealed record RecorderStatus(RecorderState State, string Detail = "");
 public sealed partial class VideoRecorder(
     string ffmpegPath,
     AppSettings settings,
-    string bufferFolder,
+    IChunkStore store,
     IReadOnlyList<CapturePipeline> pipelines,
     Action<Process>? onProcessStarted = null)
 {
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(10);
+
+    private readonly TimeSpan _streamOrigin = MonoClock.Now;
 
     private CancellationTokenSource? _cancellation;
     private Task _loop = Task.CompletedTask;
@@ -79,9 +81,9 @@ public sealed partial class VideoRecorder(
             {
                 return;
             }
-            catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)
+            catch (Exception e) when (e is IOException or InvalidDataException or OutOfMemoryException or System.ComponentModel.Win32Exception)
             {
-                error = e.Message; // ffmpeg missing or blocked, disk gone, ...
+                error = e.Message; // ffmpeg missing or blocked, disk gone or memory full, ...
             }
 
             if (cancellation.IsCancellationRequested) return;
@@ -121,16 +123,19 @@ public sealed partial class VideoRecorder(
     {
         string prefix = $"v{++_session:D4}_";
         string format = pipeline.Name;
-        // The folder is part of a printf-style pattern.
-        string segmentPattern = Path.Combine(bufferFolder.Replace("%", "%%"), prefix + "%06d.ts");
 
         // Same instant on both clocks: FFmpeg stamps frames in Unix time, the app thinks in MonoClock time.
         TimeSpan origin = MonoClock.Now;
         long epochMicroseconds = (DateTime.UtcNow - DateTime.UnixEpoch).Ticks / TimeSpan.TicksPerMicrosecond;
 
+        string[] output = store is FileStore files
+            // The folder is part of a printf-style pattern.
+            ? CapturePipeline.ToFiles(files.PathOf(prefix).Replace("%", "%%") + "%06d.ts")
+            : CapturePipeline.ToStream(origin - _streamOrigin);
+
         using var process = new FfmpegProcess(
             ffmpegPath,
-            pipeline.RecordArguments(settings, epochMicroseconds, segmentPattern),
+            pipeline.RecordArguments(settings, epochMicroseconds, output),
             onProcessStarted,
             line =>
             {
@@ -146,6 +151,21 @@ public sealed partial class VideoRecorder(
             cancellation.Register(() => killTimer.Change(StopTimeout, Timeout.InfiniteTimeSpan));
 
         int segments = 0;
+        IAsyncEnumerable<(string Name, TimeSpan Start, TimeSpan End)> completed =
+            store is FileStore ? ReadFileListAsync(process, origin) : StoreStreamAsync(process, prefix);
+        await foreach ((string name, TimeSpan start, TimeSpan end) in completed)
+        {
+            if (segments++ == 0) StatusChanged?.Invoke(new(RecorderState.Recording, pipeline.Name));
+            SegmentCompleted?.Invoke(new VideoSegment(name, start, end, format));
+        }
+
+        await process.WaitAsync(CancellationToken.None);
+        return (segments, process.Log);
+    }
+
+    private static async IAsyncEnumerable<(string Name, TimeSpan Start, TimeSpan End)> ReadFileListAsync(
+        FfmpegProcess process, TimeSpan origin)
+    {
         while (await process.Output.ReadLineAsync(CancellationToken.None) is { } line)
         {
             // <file name>,<start seconds>,<end seconds>
@@ -153,17 +173,25 @@ public sealed partial class VideoRecorder(
             if (fields.Length != 3 ||
                 !double.TryParse(fields[1], CultureInfo.InvariantCulture, out double start) ||
                 !double.TryParse(fields[2], CultureInfo.InvariantCulture, out double end)) continue;
-
-            if (segments++ == 0) StatusChanged?.Invoke(new(RecorderState.Recording, pipeline.Name));
-            SegmentCompleted?.Invoke(new VideoSegment(
-                Path.Combine(bufferFolder, fields[0]),
-                origin + TimeSpan.FromSeconds(start),
-                origin + TimeSpan.FromSeconds(end),
-                format));
+            yield return (fields[0], origin + TimeSpan.FromSeconds(start), origin + TimeSpan.FromSeconds(end));
         }
+    }
 
-        await process.WaitAsync(CancellationToken.None);
-        return (segments, process.Log);
+    private async IAsyncEnumerable<(string Name, TimeSpan Start, TimeSpan End)> StoreStreamAsync(
+        FfmpegProcess process, string prefix)
+    {
+        int number = 0;
+        await foreach (StreamSegment segment in new TransportStreamSplitter(process.Output.BaseStream).ReadAsync())
+        {
+            string name = $"{prefix}{number++:D6}.ts";
+            await using (Stream chunk = store.OpenWrite(name, segment.Data.Length)) chunk.Write(segment.Data.Span);
+
+            // The time stamps only tell the position within the last 26.5 hours.
+            double passed = (MonoClock.Now - _streamOrigin).TotalSeconds;
+            double wraps = Math.Round((passed - segment.Start) / TransportStreamSplitter.WrapSeconds);
+            TimeSpan start = _streamOrigin + TimeSpan.FromSeconds(segment.Start + wraps * TransportStreamSplitter.WrapSeconds);
+            yield return (name, start, start + TimeSpan.FromSeconds(segment.End - segment.Start));
+        }
     }
 
     [GeneratedRegex(@"Stream #0:0.*: Video: (\w+).*?, (\d{2,}x\d{2,})")]

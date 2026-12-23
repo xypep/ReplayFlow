@@ -40,21 +40,27 @@ public sealed record CapturePipeline(string Name, string[] Input, string Filter,
             "[0:v]null" + ScaleOnCpu + ToEvenYuv, X264),
     ];
 
+    /// <summary>
+    /// Usually not visibly worse than the original. Lower numbers are better and need more space; NVENC and
+    /// x264 use similar scales.
+    /// </summary>
+    private const string QualityLevel = "23";
+
     /// <summary>Captures a moment into nothing, only to see whether this pipeline works here.</summary>
     public IEnumerable<string> ProbeArguments(AppSettings settings) =>
     [
         "-hide_banner", "-loglevel", "error", "-nostats",
         .. Resolve(Input, settings),
         "-filter_complex", Resolve(Filter, settings) + "[v]", "-map", "[v]",
-        .. Encoder, "-frames:v", "5", "-f", "null", "-",
+        .. Encoder, .. RateArguments(settings), "-frames:v", "5", "-f", "null", "-",
     ];
 
     /// <param name="epochMicroseconds">
     /// Unix time that becomes timestamp 0. FFmpeg needs a varying time to start up, so the first frame is
     /// stamped with the real time that has passed since then. This is what keeps audio and video in sync.
     /// </param>
-    /// <param name="segmentPattern">Output path containing a %06d placeholder.</param>
-    public IEnumerable<string> RecordArguments(AppSettings settings, long epochMicroseconds, string segmentPattern)
+    /// <param name="output"><see cref="ToFiles"/> or <see cref="ToStream"/>.</param>
+    public IEnumerable<string> RecordArguments(AppSettings settings, long epochMicroseconds, IEnumerable<string> output)
     {
         string stamp = string.Create(CultureInfo.InvariantCulture,
             $",setpts='if(eq(N,0),st(0,(RTCTIME-{epochMicroseconds})/1000000/TB));PTS-STARTPTS+ld(0)'");
@@ -63,18 +69,41 @@ public sealed record CapturePipeline(string Name, string[] Input, string Filter,
             "-hide_banner", "-loglevel", "info", "-nostats",
             .. Resolve(Input, settings),
             "-filter_complex", Resolve(Filter, settings) + stamp + "[v]", "-map", "[v]",
-            .. Encoder,
-            "-b:v", $"{settings.BitrateMbps}M",
-            "-maxrate", $"{settings.BitrateMbps * 3 / 2}M",
-            "-bufsize", $"{settings.BitrateMbps * 2}M",
+            .. Encoder, .. RateArguments(settings),
             "-bf", "0", "-g", $"{settings.Fps * KeyframeSeconds}",
             // Constant frame rate is required: with VFR the segment list reports a wrong start time.
             "-fps_mode", "cfr", "-r", $"{settings.Fps}",
-            // Shorter than the keyframe interval, so the muxer splits at every keyframe.
-            "-f", "segment", "-segment_time", "0.5", "-segment_format", "mpegts", "-reset_timestamps", "1",
-            "-segment_list", "pipe:1", "-segment_list_type", "csv",
-            segmentPattern,
+            .. output,
         ];
+    }
+
+    /// <summary>One file per segment. Each finished one is announced on the standard output.</summary>
+    /// <param name="pattern">Output path containing a %06d placeholder.</param>
+    public static string[] ToFiles(string pattern) =>
+    [
+        // Shorter than the keyframe interval, so the muxer splits at every keyframe.
+        "-f", "segment", "-segment_time", "0.5", "-segment_format", "mpegts", "-reset_timestamps", "1",
+        "-segment_list", "pipe:1", "-segment_list_type", "csv", pattern,
+    ];
+
+    /// <summary>Everything to the standard output.</summary>
+    /// <param name="offset">Added to all time stamps, so that captures after a restart continue the time line.</param>
+    public static string[] ToStream(TimeSpan offset) =>
+    [
+        "-output_ts_offset", offset.TotalSeconds.ToString("F6", CultureInfo.InvariantCulture),
+        "-muxdelay", "0", "-muxpreload", "0", "-flush_packets", "1", "-f", "mpegts", "pipe:1",
+    ];
+
+    private string[] RateArguments(AppSettings settings)
+    {
+        string limit = $"{settings.BitrateMbps}M", window = $"{settings.BitrateMbps * 2}M";
+        if (!settings.ConstantQuality)
+            return ["-b:v", limit, "-maxrate", $"{settings.BitrateMbps * 3 / 2}M", "-bufsize", window];
+
+        bool isNvenc = Encoder.Any(a => a.EndsWith("_nvenc", StringComparison.Ordinal));
+        return isNvenc
+            ? ["-cq", QualityLevel, "-b:v", "0", "-maxrate", limit, "-bufsize", window]
+            : ["-crf", QualityLevel, "-maxrate", limit, "-bufsize", window];
     }
 
     private static string Resolve(string template, AppSettings settings)

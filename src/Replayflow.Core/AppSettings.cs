@@ -13,6 +13,13 @@ public sealed record AppSettings
     public int BufferMinutes { get; init; } = 30;
     public int Fps { get; init; } = 60;
     public int BitrateMbps { get; init; } = 20;
+
+    /// <summary>Calm scenes take less space, and the bitrate is only the upper limit. Otherwise it is the average.</summary>
+    public bool ConstantQuality { get; init; } = true;
+
+    /// <summary>Spares the SSD, but needs as much memory as the buffer would need on the disk.</summary>
+    public bool BufferInRam { get; init; }
+
     public int MonitorIndex { get; init; }
 
     /// <summary>Larger screens are scaled down to this height, smaller ones stay as they are. 0 = never scale.</summary>
@@ -57,15 +64,16 @@ public sealed record AppSettings
     /// because its track simply continues with a different device.
     /// </summary>
     public bool RequiresNewBuffer(AppSettings other) =>
-        (BufferMinutes, Fps, BitrateMbps, MonitorIndex, MaxHeight, RecordSystemAudio, RecordMicrophone, BufferFolder) !=
-        (other.BufferMinutes, other.Fps, other.BitrateMbps, other.MonitorIndex, other.MaxHeight,
-            other.RecordSystemAudio, other.RecordMicrophone, other.BufferFolder);
+        (BufferMinutes, Fps, BitrateMbps, ConstantQuality, MonitorIndex, MaxHeight, RecordSystemAudio, RecordMicrophone,
+            BufferInRam, BufferFolder) !=
+        (other.BufferMinutes, other.Fps, other.BitrateMbps, other.ConstantQuality, other.MonitorIndex, other.MaxHeight,
+            other.RecordSystemAudio, other.RecordMicrophone, other.BufferInRam, other.BufferFolder);
 
-    /// <summary>Approximate disk usage of a full buffer (video plus uncompressed audio).</summary>
+    /// <summary>Approximate size of a full buffer, in memory or on the disk (video plus uncompressed audio).</summary>
     [JsonIgnore]
     public long EstimatedBufferBytes => EstimatedBytesPerHour * BufferMinutes / 60;
 
-    /// <summary>Approximate amount written to the disk. Does not depend on the length of the buffer.</summary>
+    /// <summary>Approximate amount recorded. Does not depend on the length of the buffer.</summary>
     [JsonIgnore]
     public long EstimatedBytesPerHour
     {

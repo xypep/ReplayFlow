@@ -2,9 +2,14 @@ using Replayflow.Core;
 
 namespace Replayflow.Tests;
 
-public sealed class SegmentRingTests
+public sealed class SegmentRingTests : IDisposable
 {
-    private readonly SegmentRing _ring = new();
+    private readonly TempFolder _folder = new();
+    private readonly SegmentRing _ring;
+
+    public SegmentRingTests() => _ring = new SegmentRing(new FileStore(_folder.Path));
+
+    public void Dispose() => _folder.Dispose();
 
     [Fact]
     public void Select_ReturnsOverlappingSegmentsInOrder()
@@ -37,12 +42,11 @@ public sealed class SegmentRingTests
     [Fact]
     public void Prune_DeletesExpiredFiles()
     {
-        using var folder = new TempFolder();
-        string old = folder.File("old.ts"), current = folder.File("new.ts");
+        string old = _folder.File("old.ts"), current = _folder.File("new.ts");
         File.WriteAllText(old, "");
         File.WriteAllText(current, "");
-        _ring.Add(new(old, Seconds(0), Seconds(2), "f"));
-        _ring.Add(new(current, Seconds(2), Seconds(4), "f"));
+        _ring.Add(new("old.ts", Seconds(0), Seconds(2), "f"));
+        _ring.Add(new("new.ts", Seconds(2), Seconds(4), "f"));
 
         _ring.Prune(Seconds(3));
 
