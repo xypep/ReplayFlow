@@ -64,10 +64,11 @@
                         BorderBrush="{StaticResource LineStrong}">
                     <StackPanel>
                         <TextBlock x:Name="DialogTitle" Style="{StaticResource CardTitle}" FontSize="16" />
-                        <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" Margin="0,12,0,20">
+                        <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" Margin="0,12,0,14">
                             <TextBlock x:Name="DialogText" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" LineHeight="19" />
                         </ScrollViewer>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBox x:Name="DialogInput" Margin="0,0,0,6" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
                             <Button x:Name="DialogCancel" Content="Cancel" Margin="0,0,8,0" Click="OnDialogCancel" />
                             <Button x:Name="DialogAccept" Style="{StaticResource AccentButton}" Click="OnDialogAccept" />
                         </StackPanel>

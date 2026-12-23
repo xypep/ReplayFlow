@@ -5,6 +5,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.VisualBasic.FileIO;
+using Replayflow.Core;
 
 namespace Replayflow.UI.Views;
 
@@ -87,13 +88,42 @@ public partial class ClipsView : UserControl, IDisposable
         await StartAsync(_shell.Settings.ClipFolder);
     }
 
+    private async void OnRename(object sender, RoutedEventArgs e)
+    {
+        ClipItem clip = ClipOf(sender);
+        if (await _shell.AskAsync("Rename clip", "New name:", clip.Name, "Rename") is not { } name) return;
+        try
+        {
+            await WithoutThumbnailsAsync(() => clip.Rename(name));
+        }
+        catch (Exception error) when (error is ClipException or IOException or UnauthorizedAccessException)
+        {
+            await _shell.ShowErrorAsync("Clip could not be renamed", error.Message);
+        }
+    }
+
+    /// <summary>A file cannot be moved while FFmpeg is reading a picture from it.</summary>
+    private async Task WithoutThumbnailsAsync(Action action)
+    {
+        await _oneAtATime.WaitAsync();
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
+    }
+
     private async void OnDelete(object sender, RoutedEventArgs e)
     {
         ClipItem clip = ClipOf(sender);
         if (!await _shell.ConfirmAsync("Delete clip?", $"{clip.Name}\n\nIt is moved to the recycle bin.", "Delete")) return;
         try
         {
-            FileSystem.DeleteFile(clip.Path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+            await WithoutThumbnailsAsync(() =>
+                FileSystem.DeleteFile(clip.Path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin));
             _clips.Remove(clip);
             ShowSummary();
         }

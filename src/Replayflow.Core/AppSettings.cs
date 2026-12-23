@@ -13,6 +13,13 @@ public sealed record AppSettings
     public int BufferMinutes { get; init; } = 30;
     public int Fps { get; init; } = 60;
     public int BitrateMbps { get; init; } = 20;
+
+    /// <summary>Calm scenes take less space, and the bitrate is only the upper limit. Otherwise it is the average.</summary>
+    public bool ConstantQuality { get; init; } = true;
+
+    /// <summary>Spares the SSD, but needs as much memory as the buffer would need on the disk.</summary>
+    public bool BufferInRam { get; init; }
+
     public int MonitorIndex { get; init; }
 
     /// <summary>Larger screens are scaled down to this height, smaller ones stay as they are. 0 = never scale.</summary>
@@ -34,12 +41,23 @@ public sealed record AppSettings
     public string BufferFolder { get; init; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Replayflow");
 
-    /// <summary>Terabytes the maker of the SSD guarantees (TBW). Only used by the statistics.</summary>
-    public int SsdRatingTb { get; init; } = 600;
+    /// <summary>Only used by the statistics. SSDs without an entry have the default values.</summary>
+    public IReadOnlyList<DriveSetting> Drives { get; init; } = [];
+
+    [JsonConverter(typeof(JsonStringEnumConverter<NotificationSound>))]
+    public NotificationSound Sound { get; init; } = NotificationSound.Soft;
+
+    /// <summary>Errors are always shown.</summary>
+    public bool ShowSavedMessage { get; init; } = true;
+
+    /// <summary>Repository on GitHub or a Forgejo server. Only contacted when the user looks for an update.</summary>
+    public string UpdateSource { get; init; } = "https://github.com/xypep/ReplayFlow";
 
     // Ctrl+Shift+F8 / F9 / F10. Ctrl+Alt is avoided because it equals AltGr on German keyboards.
     public IReadOnlyList<HotkeySetting> Hotkeys { get; init; } =
         [new(0x30077, 30), new(0x30078, 300), new(0x30079, 1800)];
+
+    public DriveSetting GetDrive(string id) => Drives.FirstOrDefault(d => d.Id == id) ?? new(id);
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Replayflow", "settings.json");
@@ -49,15 +67,16 @@ public sealed record AppSettings
     /// because its track simply continues with a different device.
     /// </summary>
     public bool RequiresNewBuffer(AppSettings other) =>
-        (BufferMinutes, Fps, BitrateMbps, MonitorIndex, MaxHeight, RecordSystemAudio, RecordMicrophone, BufferFolder) !=
-        (other.BufferMinutes, other.Fps, other.BitrateMbps, other.MonitorIndex, other.MaxHeight,
-            other.RecordSystemAudio, other.RecordMicrophone, other.BufferFolder);
+        (BufferMinutes, Fps, BitrateMbps, ConstantQuality, MonitorIndex, MaxHeight, RecordSystemAudio, RecordMicrophone,
+            BufferInRam, BufferFolder) !=
+        (other.BufferMinutes, other.Fps, other.BitrateMbps, other.ConstantQuality, other.MonitorIndex, other.MaxHeight,
+            other.RecordSystemAudio, other.RecordMicrophone, other.BufferInRam, other.BufferFolder);
 
-    /// <summary>Approximate disk usage of a full buffer (video plus uncompressed audio).</summary>
+    /// <summary>Approximate size of a full buffer, in memory or on the disk (video plus uncompressed audio).</summary>
     [JsonIgnore]
     public long EstimatedBufferBytes => EstimatedBytesPerHour * BufferMinutes / 60;
 
-    /// <summary>Approximate amount written to the disk. Does not depend on the length of the buffer.</summary>
+    /// <summary>Approximate amount recorded. Does not depend on the length of the buffer.</summary>
     [JsonIgnore]
     public long EstimatedBytesPerHour
     {
@@ -97,9 +116,12 @@ public sealed record AppSettings
             MonitorIndex = Math.Clamp(MonitorIndex, 0, 15),
             MaxHeight = MaxHeight <= 0 ? 0 : Math.Clamp(MaxHeight / 2 * 2, 240, 4320), // Encoders need even sizes.
             MicrophoneId = string.IsNullOrWhiteSpace(MicrophoneId) ? null : MicrophoneId,
-            SsdRatingTb = Math.Clamp(SsdRatingTb, 1, 99_999),
+            Drives = Drives?.Where(d => d?.Id is not null)
+                .Select(d => d with { RatingTb = Math.Clamp(d.RatingTb, 1, 99_999), WrittenTb = Math.Clamp(d.WrittenTb, 0, 99_999) })
+                .ToList() ?? defaults.Drives,
             ClipFolder = string.IsNullOrWhiteSpace(ClipFolder) ? defaults.ClipFolder : ClipFolder,
             BufferFolder = string.IsNullOrWhiteSpace(BufferFolder) ? defaults.BufferFolder : BufferFolder,
+            UpdateSource = string.IsNullOrWhiteSpace(UpdateSource) ? defaults.UpdateSource : UpdateSource,
             Hotkeys = Hotkeys?.Where(h => h is { Seconds: > 0 }).ToList() ?? defaults.Hotkeys,
         };
     }

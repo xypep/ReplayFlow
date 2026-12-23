@@ -31,7 +31,7 @@ public partial class RecordView : UserControl
         Setup.ItemsSource = new SetupItem[]
         {
             new("Video", $"{(settings.MaxHeight == 0 ? "Native" : $"{settings.MaxHeight}p")}, {settings.Fps} FPS"),
-            new("Bitrate", $"{settings.BitrateMbps} Mbit/s"),
+            new("Bitrate", $"{(settings.ConstantQuality ? "up to " : "")}{settings.BitrateMbps} Mbit/s"),
             new("Audio", (settings.RecordSystemAudio, settings.RecordMicrophone) switch
             {
                 (true, true) => "System + microphone",
@@ -39,7 +39,7 @@ public partial class RecordView : UserControl
                 (false, true) => "Microphone",
                 _ => "Off",
             }),
-            new("Buffer on disk", $"up to {Format.Size(settings.EstimatedBufferBytes)}"),
+            new(settings.BufferInRam ? "Buffer in RAM" : "Buffer on disk", $"up to {Format.Size(settings.EstimatedBufferBytes)}"),
         };
     }
 

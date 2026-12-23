@@ -3,6 +3,7 @@ using System.Text.Json;
 
 namespace Replayflow.Core;
 
+/// <summary>Sent as numbers, also between two versions during an update. So only ever add new ones at the end.</summary>
 public enum ControlCommand
 {
     // Handled by the recorder
@@ -18,6 +19,9 @@ public enum ControlCommand
     // Handled by the window
     Show,
     Close,
+
+    /// <summary>Handled by the recorder. The buffer is lost.</summary>
+    Exit,
 }
 
 /// <param name="Seconds">Clip length for <see cref="ControlCommand.SaveClip"/>.</param>

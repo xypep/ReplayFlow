@@ -1,0 +1,52 @@
+# Publishes a release as soon as a new version reaches main. The updater of the app looks for these.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # Creating a release
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest # The Windows app can be built here as well, and it starts faster.
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look for a new version
+        id: version
+        run: |
+          version=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version is already published."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-dotnet@v4
+        if: steps.version.outputs.new
+        with:
+          dotnet-version: 10.0.x
+
+      # Without the recording tests, which depend on the timing of a machine that is not shared.
+      - name: Test
+        if: steps.version.outputs.new
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          dotnet test tests/Replayflow.Tests --filter "FullyQualifiedName!~ReplayBufferTests"
+
+      - name: Build
+        if: steps.version.outputs.new
+        shell: pwsh
+        run: ./build.ps1 -Package
+
+      - name: Publish
+        if: steps.version.outputs.new
+        run: gh release create "${{ steps.version.outputs.tag }}" release/Replayflow.zip release/Replayflow.zip.sha256 --target "$GITHUB_SHA" --generate-notes

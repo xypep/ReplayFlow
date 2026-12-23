@@ -20,11 +20,12 @@ public sealed class ReplayBufferTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     [Theory]
-    [InlineData(true, 2)]
-    [InlineData(false, 1)]
-    public async Task SaveClip_ContainsRequestedRange(bool separateTracks, int expectedAudioStreams)
+    [InlineData(true, 2, false)]
+    [InlineData(false, 1, false)]
+    [InlineData(true, 2, true)]
+    public async Task SaveClip_ContainsRequestedRange(bool separateTracks, int expectedAudioStreams, bool inRam)
     {
-        await using ReplayBuffer buffer = CreateBuffer();
+        await using ReplayBuffer buffer = CreateBuffer(inRam: inRam);
         await RecordAsync(buffer, TimeSpan.FromSeconds(7));
 
         string clip = await buffer.SaveClipAsync(TimeSpan.FromSeconds(4), _folder.File("clips"), separateTracks);
@@ -50,10 +51,12 @@ public sealed class ReplayBufferTests : IDisposable
         Assert.Equal([expectedSize], Probe(clip, "-select_streams v -show_entries stream=width,height"));
     }
 
-    [Fact]
-    public async Task CaptureCrash_IsRestartedAndBridged()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CaptureCrash_IsRestartedAndBridged(bool inRam)
     {
-        await using ReplayBuffer buffer = CreateBuffer();
+        await using ReplayBuffer buffer = CreateBuffer(inRam: inRam);
         await RecordAsync(buffer, TimeSpan.FromSeconds(5));
 
         lock (_processes) _processes[^1].Kill();
@@ -119,12 +122,46 @@ public sealed class ReplayBufferTests : IDisposable
         Assert.InRange(seconds, 5, 10);
     }
 
+    [Fact]
+    public async Task Written_InRam_IsNothingUntilAClipIsSaved()
+    {
+        await using ReplayBuffer buffer = CreateBuffer(inRam: true);
+        long bytes = 0;
+        double seconds = 0;
+        buffer.Written += (length, written) =>
+        {
+            bytes += written;
+            seconds += length.TotalSeconds;
+        };
+        await RecordAsync(buffer, TimeSpan.FromSeconds(6));
+
+        Assert.Empty(Directory.GetFiles(_folder.File("ReplayflowBuffer")));
+        Assert.Equal(0, bytes);
+        Assert.InRange(seconds, 3, 10);
+    }
+
+    [Fact]
+    public async Task Paused_InRam_GivesUpTheOldestPartWhenMemoryIsShort()
+    {
+        long available = long.MaxValue;
+        await using ReplayBuffer buffer = CreateBuffer(inRam: true, availableMemory: () => Interlocked.Read(ref available));
+        await RecordAsync(buffer, TimeSpan.FromSeconds(12));
+        await buffer.StopAsync();
+        TimeSpan before = buffer.BufferedLength;
+
+        Interlocked.Exchange(ref available, 100_000_000);
+        await Task.Delay(TimeSpan.FromSeconds(6)); // Checked every 5 s.
+
+        Assert.InRange(buffer.BufferedLength, before * 0.3, before * 0.9);
+    }
+
     // The broken pipeline comes first, so every test also covers the fallback.
-    private ReplayBuffer CreateBuffer(int maxHeight = 0) => new(
-        new AppSettings { Fps = 30, BitrateMbps = 2, MaxHeight = maxHeight, BufferFolder = _folder.Path }, "ffmpeg",
+    private ReplayBuffer CreateBuffer(int maxHeight = 0, bool inRam = false, Func<long>? availableMemory = null) => new(
+        new AppSettings { Fps = 30, BitrateMbps = 2, MaxHeight = maxHeight, BufferInRam = inRam, BufferFolder = _folder.Path }, "ffmpeg",
         (_, track) => new ToneSource(track),
         process => { lock (_processes) _processes.Add(process); },
-        [Broken, Synthetic]);
+        [Broken, Synthetic],
+        availableMemory);
 
     private static async Task RecordAsync(ReplayBuffer buffer, TimeSpan duration)
     {

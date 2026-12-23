@@ -47,11 +47,10 @@ public partial class MainWindow : Window, IShell
             Frame.Padding = WindowState == WindowState.Maximized ? new Thickness(7) : default;
         };
         SourceInitialized += (_, _) => RoundCorners();
-        Loaded += async (_, _) => await Recorder.StartPollingAsync();
+        Loaded += async (_, _) => await StartAsync();
 
         RecordTab.IsChecked = true;
         ShowState();
-        Autostart.Refresh();
     }
 
     public RecorderClient Recorder { get; } = new();
@@ -111,6 +110,16 @@ public partial class MainWindow : Window, IShell
 
     public Task<bool> ConfirmAsync(string title, string text, string action) => ShowDialogAsync(title, text, action, canCancel: true);
 
+    public async Task<string?> AskAsync(string title, string text, string value, string action)
+    {
+        Task<bool> answer = ShowDialogAsync(title, text, action, canCancel: true);
+        DialogInput.Text = value;
+        DialogInput.Visibility = Visibility.Visible;
+        DialogInput.Focus();
+        DialogInput.SelectAll();
+        return await answer ? DialogInput.Text : null;
+    }
+
     public Task ShowErrorAsync(string title, string text) => ShowDialogAsync(title, text, "OK", canCancel: false);
 
     public void Announce(string message)
@@ -142,13 +151,38 @@ public partial class MainWindow : Window, IShell
         base.OnPreviewKeyDown(e);
         if (_dialog is not null)
         {
-            if (e.Key != Key.Escape) return;
-            CloseDialog(false);
+            bool isConfirmed = e.Key == Key.Enter && DialogInput.IsKeyboardFocused;
+            if (e.Key != Key.Escape && !isConfirmed) return;
+            CloseDialog(isConfirmed);
             e.Handled = true;
         }
         else if (Page.Content == _editorView)
         {
             e.Handled = _editorView?.HandleKey(e.Key) ?? false;
+        }
+    }
+
+    private async Task StartAsync()
+    {
+        if (!RecorderClient.IsComplete)
+        {
+            await ShowErrorAsync("Wrong program",
+                "This copy of Replayflow is only an intermediate result of the build and cannot work on its own.\n\n" +
+                "Start Replayflow with \"Start Replayflow.cmd\" in the project folder.");
+            Close();
+            return;
+        }
+
+        Autostart.Refresh();
+        await Recorder.StartPollingAsync();
+        if (Recorder.Status is not null) return;
+        try
+        {
+            RecorderClient.StartRecorder(); // Somebody started the window directly.
+        }
+        catch (Win32Exception)
+        {
+            // The Record tab says that nothing is running and offers to try again.
         }
     }
 
@@ -159,6 +193,7 @@ public partial class MainWindow : Window, IShell
         DialogText.Text = text;
         DialogAccept.Content = action;
         DialogCancel.Visibility = canCancel ? Visibility.Visible : Visibility.Collapsed;
+        DialogInput.Visibility = Visibility.Collapsed;
         DialogLayer.Visibility = Visibility.Visible;
         Page.IsEnabled = false; // Keeps the keyboard out of the page behind.
         _focusBeforeDialog = Keyboard.FocusedElement;

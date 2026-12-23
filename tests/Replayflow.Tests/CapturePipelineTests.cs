@@ -31,13 +31,35 @@ public sealed class CapturePipelineTests
         foreach (CapturePipeline pipeline in CapturePipeline.Defaults)
         {
             Assert.DoesNotContain(pipeline.ProbeArguments(settings), a => a.Contains('{'));
-            Assert.DoesNotContain(pipeline.RecordArguments(settings, 0, "out"), a => a.Contains('{'));
+            Assert.DoesNotContain(pipeline.RecordArguments(settings, 0, ["out"]), a => a.Contains('{'));
         }
+    }
+
+    [Fact]
+    public void ConstantQuality_IsLimitedByTheBitrate()
+    {
+        var settings = new AppSettings { BitrateMbps = 12, ConstantQuality = true };
+
+        Assert.All(CapturePipeline.Defaults, p =>
+        {
+            string arguments = string.Join(' ', p.RecordArguments(settings, 0, []));
+            Assert.Contains("-maxrate 12M -bufsize 24M", arguments);
+            Assert.Contains(p.Name.StartsWith("NVENC", StringComparison.Ordinal) ? "-cq 23 -b:v 0" : "-crf 23", arguments);
+        });
+    }
+
+    [Fact]
+    public void FixedBitrate_IsTheAverage()
+    {
+        var settings = new AppSettings { BitrateMbps = 12, ConstantQuality = false };
+
+        Assert.All(CapturePipeline.Defaults, p =>
+            Assert.Contains("-b:v 12M -maxrate 18M -bufsize 24M", string.Join(' ', p.RecordArguments(settings, 0, []))));
     }
 
     private static string Filter(CapturePipeline pipeline, int maxHeight)
     {
-        List<string> arguments = [.. pipeline.RecordArguments(new AppSettings { MaxHeight = maxHeight }, 0, "out")];
+        List<string> arguments = [.. pipeline.RecordArguments(new AppSettings { MaxHeight = maxHeight }, 0, ["out"])];
         return arguments[arguments.IndexOf("-filter_complex") + 1];
     }
 }

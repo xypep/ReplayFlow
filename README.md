@@ -5,7 +5,7 @@
 
 Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauerhaft die letzten 30 Minuten auf und speichert per Hotkey einen Clip, ohne Account, Upload und Internet.
 
-![Version](https://img.shields.io/badge/version-2.2.0-blue)
+![Version](https://img.shields.io/badge/version-2.6.0-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey)
 
 ---
@@ -42,7 +42,7 @@ Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauer
 - **Drei Hotkeys** mit frei wählbarer Clip-Länge.
 - **System-Audio und Mikrofon** als getrennte Spuren oder gemischt.
 - **Editor:** schneidet den guten Teil aus einem Clip, ohne neu zu kodieren.
-- **Stats:** gespeicherte Clips, Aufnahmezeit, geschriebene Datenmenge und SSD-Abnutzung.
+- **Stats:** gespeicherte Clips, Aufnahmezeit, geschriebene Datenmenge und Abnutzung pro SSD.
 - **Tray-App:** Das Fenster ist ein eigener Prozess. Geschlossen belegt es keinen RAM, die Aufnahme läuft weiter.
 
 ---
@@ -58,34 +58,52 @@ Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauer
 
 ## Installation
 
-### Option A – Release herunterladen
+1. Projekt holen:
 
-Es gibt noch kein Release: [RELEASE-LINK]
+   ```powershell
+   git clone https://github.com/xypep/ReplayFlow.git
+   ```
 
-### Option B – Aus dem Quellcode bauen
+2. Im Ordner `ReplayFlow` die Datei **`Start Replayflow.cmd`** doppelklicken. Beim ersten Mal baut sie die App, danach startet sie sie nur noch.
 
-```powershell
-git clone https://github.com/xypep/www.git Replayflow
-cd Replayflow
-powershell -ExecutionPolicy Bypass -File build.ps1
-.\dist\Replayflow.exe
-```
+Das fertige Programm liegt in `dist`. Alles unter `src` ist Quellcode, dort gibt es nichts zu starten.
 
-Der Build ist erst fertig, wenn am Ende `Done: ...\dist\Replayflow.exe` steht.
+### Aktualisieren
 
-**Aktualisieren:** Replayflow über `Exit` im Tray-Menü beenden, dann im selben Ordner:
+**In der App:** **Settings → Updates → `Check for updates`**. Gibt es ein neueres Release, fragt Replayflow nach, lädt es und startet neu. Ist der Server nicht erreichbar, passiert nichts weiter.
+
+**Aus dem Quellcode:** Replayflow über `Exit` im Tray-Menü beenden, dann im selben Ordner:
 
 ```powershell
 git checkout main
 git pull
 powershell -ExecutionPolicy Bypass -File build.ps1
-.\dist\Replayflow.exe
 ```
 
 - **Umstieg von ReplayClip:** So hieß die App bis Version 2.1. Alte Version vorher über `Exit` beenden. Replayflow übernimmt beim ersten Start Einstellungen, Stats und Autostart. Vorhandene Clips bleiben im bisherigen Ordner.
 - **Ohne .NET auf dem Ziel-PC:** `build.ps1 -SelfContained` packt die Runtime mit ein.
 - **Verschieben:** immer den ganzen Ordner `dist`, nicht nur die `.exe`.
 - **`build.ps1` ist nicht vorhanden:** Der Ordner ist veraltet oder du bist im falschen. Nach `git pull` muss `dir` die Datei zeigen.
+
+<details>
+<summary>Ein Release veröffentlichen</summary>
+
+**GitHub:** `Version` in `Directory.Build.props` erhöhen und nach `main` mergen. Der Workflow `Release` testet, baut und veröffentlicht dann von selbst.
+
+**Forgejo oder von Hand:**
+
+1. `Version` erhöhen und das Paket bauen:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File build.ps1 -Package
+   ```
+
+2. Ein Release mit dem Tag `v` + Version anlegen, z. B. `v2.6.0`.
+3. `Replayflow.zip` und `Replayflow.zip.sha256` aus dem Ordner `release` anhängen. Der Beschreibungstext erscheint in der App.
+
+Das Repository muss ohne Anmeldung lesbar sein. Das Paket enthält kein FFmpeg und ist deshalb nur für Updates gedacht.
+
+</details>
 
 <details>
 <summary>Aufbau des Quellcodes</summary>
@@ -97,7 +115,7 @@ src/Replayflow.UI      Fenster (WPF): Record, Clips, Editor, Stats, Settings
 tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe im PATH)
 ```
 
-- FFmpeg greift den Bildschirm per Desktop Duplication ab und schreibt 2-Sekunden-Segmente. Der Ton liegt separat als PCM, beide teilen sich eine monotone Uhr.
+- FFmpeg greift den Bildschirm per Desktop Duplication ab und schreibt 2-Sekunden-Segmente, als Dateien oder direkt in den RAM. Der Ton liegt separat als PCM, beide teilen sich eine monotone Uhr.
 - Beim Hotkey werden die passenden Segmente zusammengefügt. Nur der Ton wird dabei kodiert.
 - Recorder und Fenster sprechen über eine lokale Named Pipe, die nur der eigene Benutzer öffnen kann.
 
@@ -107,11 +125,11 @@ tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe i
 
 ## Nutzung
 
-1. `Replayflow.exe` starten. Die Aufnahme beginnt sofort, und das Fenster öffnet sich.
+1. `Start Replayflow.cmd` doppelklicken. Die Aufnahme beginnt sofort, und das Fenster öffnet sich.
 2. Im Tab **Record** prüfen, ob bei `Encoder` NVENC steht.
 3. Beim Spielen das Fenster schließen. Die Aufnahme läuft im Tray weiter (grün = nimmt auf, grau = pausiert oder Fehler).
-4. Nach einer guten Szene den Hotkey drücken. Der Ton bestätigt den Druck, die Meldung `Clip saved` kommt, sobald die Datei fertig ist.
-5. Den Clip im Tab **Clips** ansehen, kürzen oder löschen. Die Dateien liegen in `Videos\Replayflow`.
+4. Nach einer guten Szene den Hotkey drücken. Ein kurzer Ton bestätigt den Druck, die Meldung `Clip saved` kommt, sobald die Datei fertig ist.
+5. Den Clip im Tab **Clips** ansehen, umbenennen, kürzen oder löschen. Die Dateien liegen in `Videos\Replayflow`.
 
 | Hotkey / Befehl | Funktion |
 |-----------------|----------|
@@ -141,8 +159,8 @@ tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe i
 > Aufgenommen wird der **ganze Monitor**, nicht nur das Spiel, dazu standardmäßig System-Audio und Mikrofon. Private Chats, Passwörter und die Stimmen anderer können also in Clips landen. Vor dem Teilen ansehen.
 
 > [!IMPORTANT]
-> - **SSD-Abnutzung:** Bei 20 Mbit/s schreibt die App ca. 10 GB pro Stunde, unabhängig von der Pufferlänge. Weniger wird es über die Bitrate: Für 720p reichen meist 8 Mbit/s, das halbiert die Menge.
-> - **Internet** braucht nur der Build (NuGet und eventuell FFmpeg), nicht die App.
+> - **SSD-Abnutzung:** Bei 20 Mbit/s schreibt die App bis zu ca. 10 GB pro Stunde, unabhängig von der Pufferlänge. Mit `Keep it in: RAM` ist es fast nichts. Sonst hilft eine niedrigere Bitrate: Für 720p reichen meist 8 Mbit/s, das halbiert die Menge.
+> - **Internet** nutzt die App nur, wenn du auf `Check for updates` klickst. Sonst braucht es nur der Build (NuGet und eventuell FFmpeg).
 
 ### Anti-Cheat
 
@@ -166,19 +184,25 @@ Alles lässt sich im Tab **Settings** ändern. Gespeichert wird in `%APPDATA%\Re
 
 | Einstellung | Standard | Hinweis |
 |---|---|---|
-| Buffer | 30 min | 1 bis 120 min, bei 20 Mbit/s bis zu ca. 5,2 GB auf der Festplatte |
-| SSD endurance (TBW) | 600 | Wert aus dem Datenblatt der SSD, nur für den Tab **Stats** |
+| Buffer | 30 min | 1 bis 120 min, bei 20 Mbit/s bis zu ca. 5,2 GB |
+| Keep it in | Disk | `RAM` schont die SSD: Geschrieben werden nur gespeicherte Clips. Der Buffer belegt dann entsprechend viel RAM und gibt bei Knappheit seine ältesten Minuten ab. |
+| SSDs: Endurance (TBW) | 100 | Pro SSD, Wert aus dem Datenblatt. Der Standard ist absichtlich vorsichtig. Nur für den Tab **Stats** |
+| SSDs: Already written (TB) | 0 | Pro SSD, z. B. `Total Host Writes` aus CrystalDiskInfo. Erst damit zeigt **Stats**, wie viele Jahre noch bleiben. |
 | Resolution | Native | maximale Bildhöhe, kleinere Monitore werden nie hochskaliert |
 | Frames per second | 60 | 15 bis 240 |
-| Bitrate | 20 Mbit/s | 2 bis 150 Mbit/s |
+| Bitrate limit | 20 Mbit/s | 2 bis 150 Mbit/s |
+| Save space in calm scenes | ON | Gleichbleibende Qualität, ruhige Szenen brauchen weniger Platz. `OFF`: Die Bitrate ist der Durchschnitt. |
 | Monitor | 1 | |
 | System audio / Microphone | ON | |
 | Microphone (Gerät) | Windows default | Ein fest gewähltes Gerät wird nie ersetzt. Ist es abgesteckt, bleibt die Spur stumm. |
 | Tracks | Separate | `Mixed` zum direkten Teilen, denn Discord und viele Player spielen nur die erste Spur |
 | Hotkeys | siehe [Nutzung](#nutzung) | Länge je Hotkey 5 bis 7200 Sekunden |
+| Sound | Soft | Ton beim Speichern: `Off`, `Soft` (leise, eigener Ton) oder `Windows sound` |
+| Message after saving | ON | Meldung `Clip saved`. Fehler werden immer gezeigt. |
+| Updates: Source | GitHub | Adresse des Repositorys auf GitHub oder einem Forgejo-Server, z. B. `https://server/owner/repository` |
 | Start with Windows | OFF | startet ohne Fenster im Tray |
 
-Weitere Dateien im selben Ordner: `stats.json` (Stats, unter 50 KB pro Jahr) und `crash.log` (unerwartete Fehler).
+Weitere Dateien im selben Ordner: `stats.json` (Stats, unter 70 KB pro Jahr) und `crash.log` (unerwartete Fehler).
 
 ---
 

@@ -44,11 +44,17 @@
                                 <TextBlock Text="Buffer" Style="{StaticResource CardTitle}" />
                             </DockPanel>
                             <Border Style="{StaticResource Divider}" />
-                            <TextBlock x:Name="Estimate" Style="{StaticResource Hint}" />
-                            <DockPanel Margin="0,8,0,0" ToolTip="Total amount the maker guarantees, see the data sheet. Used in the Stats tab.">
-                                <c:NumberBox DockPanel.Dock="Right" Value="{Binding SsdRatingTb}" Minimum="1" Maximum="99999" Step="50" />
-                                <TextBlock Text="SSD endurance (TBW)" Style="{StaticResource FieldLabel}" />
+                            <DockPanel Height="30" Margin="0,0,0,8">
+                                <Border DockPanel.Dock="Right" Style="{StaticResource SegmentFrame}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="OnDisk" Style="{StaticResource Segment}" Content="Disk" />
+                                        <RadioButton Style="{StaticResource Segment}" Content="RAM" IsChecked="{Binding BufferInRam}" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="Keep it in" Style="{StaticResource FieldLabel}" />
                             </DockPanel>
+                            <TextBlock x:Name="Estimate" Style="{StaticResource Hint}" />
+                            <TextBlock x:Name="MemoryHint" Style="{StaticResource Hint}" Margin="0,8,0,0" />
                         </StackPanel>
                     </Border>
 
@@ -69,12 +75,37 @@
                             </DockPanel>
                             <DockPanel Margin="0,0,0,8">
                                 <c:NumberBox DockPanel.Dock="Right" Value="{Binding BitrateMbps}" Minimum="2" Maximum="150" />
-                                <TextBlock Text="Bitrate (Mbit/s)" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="BitrateLabel" Style="{StaticResource FieldLabel}" />
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,8" ToolTip="Same quality in every scene. Calm ones take less space, and the bitrate is only the limit.">
+                                <CheckBox DockPanel.Dock="Right" IsChecked="{Binding ConstantQuality}" />
+                                <TextBlock Text="Save space in calm scenes" Style="{StaticResource FieldLabel}" />
                             </DockPanel>
                             <TextBlock x:Name="BitrateHint" Style="{StaticResource Hint}" Foreground="{StaticResource Warning}" Margin="0,0,0,8" />
                             <DockPanel>
                                 <c:NumberBox DockPanel.Dock="Right" Value="{Binding Monitor}" Minimum="1" Maximum="16" />
                                 <TextBlock Text="Monitor" Style="{StaticResource FieldLabel}" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource SettingsCard}">
+                        <StackPanel>
+                            <DockPanel Height="30">
+                                <Viewbox Style="{StaticResource CardIcon}"><Path Style="{StaticResource Icon}" Data="{StaticResource IconBell}" /></Viewbox>
+                                <TextBlock Text="Notifications" Style="{StaticResource CardTitle}" />
+                            </DockPanel>
+                            <Border Style="{StaticResource Divider}" />
+                            <DockPanel Margin="0,0,0,8">
+                                <ComboBox DockPanel.Dock="Right" Width="160" ItemsSource="{Binding Sounds}" SelectedItem="{Binding Sound}" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Listen" Click="OnPlaySound" Margin="0,0,4,0">
+                                    <Viewbox><Path Style="{StaticResource Icon}" Data="{StaticResource IconPlay}" /></Viewbox>
+                                </Button>
+                                <TextBlock Text="Sound" Style="{StaticResource FieldLabel}" />
+                            </DockPanel>
+                            <DockPanel>
+                                <CheckBox DockPanel.Dock="Right" IsChecked="{Binding ShowSavedMessage}" />
+                                <TextBlock Text="Message after saving" Style="{StaticResource FieldLabel}" />
                             </DockPanel>
                         </StackPanel>
                     </Border>
@@ -142,6 +173,22 @@
                             <TextBlock Style="{StaticResource Hint}" Text="Click a field and press the keys. Delete switches a hotkey off." />
                         </StackPanel>
                     </Border>
+
+                    <Border Style="{StaticResource SettingsCard}">
+                        <StackPanel>
+                            <DockPanel Height="30">
+                                <Viewbox Style="{StaticResource CardIcon}"><Path Style="{StaticResource Icon}" Data="{StaticResource IconUpdate}" /></Viewbox>
+                                <Button x:Name="UpdateButton" DockPanel.Dock="Right" Content="Check for updates" Click="OnCheckForUpdate" />
+                                <TextBlock Text="Updates" Style="{StaticResource CardTitle}" />
+                            </DockPanel>
+                            <Border Style="{StaticResource Divider}" />
+                            <DockPanel Margin="0,0,0,8" ToolTip="Address of the repository on GitHub or a Forgejo server.">
+                                <TextBlock Text="Source" Style="{StaticResource FieldLabel}" Width="60" />
+                                <TextBox Text="{Binding UpdateSource, UpdateSourceTrigger=PropertyChanged}" />
+                            </DockPanel>
+                            <TextBlock x:Name="UpdateStatus" Style="{StaticResource Hint}" Text="Replayflow only goes online when you click the button." />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <Border Grid.ColumnSpan="2" Grid.Row="1" Style="{StaticResource SettingsCard}">
@@ -161,9 +208,36 @@
                             <Button DockPanel.Dock="Right" Content="Browse..." Tag="BufferFolder" Click="OnBrowse" Margin="8,0,0,0" />
                             <TextBox Text="{Binding BufferFolder, UpdateSourceTrigger=PropertyChanged}" />
                         </DockPanel>
+                        <TextBlock x:Name="BufferHint" Style="{StaticResource Hint}" Foreground="{StaticResource Warning}" Margin="60,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="DriveCard" Grid.ColumnSpan="2" Grid.Row="2" Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <DockPanel Height="30">
+                            <Viewbox Style="{StaticResource CardIcon}"><Path Style="{StaticResource Icon}" Data="{StaticResource IconDisk}" /></Viewbox>
+                            <TextBlock Text="SSDs" Style="{StaticResource CardTitle}" />
+                        </DockPanel>
+                        <Border Style="{StaticResource Divider}" />
+                        <ItemsControl ItemsSource="{Binding Drives}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,0,0,8">
+                                        <c:NumberBox DockPanel.Dock="Right" Value="{Binding RatingTb}" Minimum="1" Maximum="99999" Step="10" Margin="8,0,0,0" />
+                                        <TextBlock DockPanel.Dock="Right" Text="Endurance (TBW)" Style="{StaticResource Hint}" Margin="20,0,0,0" />
+                                        <c:NumberBox DockPanel.Dock="Right" Value="{Binding WrittenTb}" Minimum="0" Maximum="99999" Margin="8,0,0,0" />
+                                        <TextBlock DockPanel.Dock="Right" Text="Already written (TB)" Style="{StaticResource Hint}" Margin="20,0,0,0" />
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource FieldLabel}" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Only for the Stats tab. The endurance is in the data sheet. Tools like CrystalDiskInfo show what is already written, 0 means unknown." />
                     </StackPanel>
                 </Border>
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>

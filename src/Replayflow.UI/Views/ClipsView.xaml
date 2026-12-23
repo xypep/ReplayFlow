@@ -34,6 +34,9 @@
                                     <Button Style="{StaticResource IconButton}" ToolTip="Play" Click="OnPlay">
                                         <Viewbox><Path Style="{StaticResource Icon}" Data="{StaticResource IconPlay}" /></Viewbox>
                                     </Button>
+                                    <Button Style="{StaticResource IconButton}" ToolTip="Rename" Click="OnRename">
+                                        <Viewbox><Path Style="{StaticResource Icon}" Data="{StaticResource IconRename}" /></Viewbox>
+                                    </Button>
                                     <Button Style="{StaticResource IconButton}" ToolTip="Show in folder" Click="OnShowInFolder">
                                         <Viewbox><Path Style="{StaticResource Icon}" Data="{StaticResource IconFolder}" /></Viewbox>
                                     </Button>

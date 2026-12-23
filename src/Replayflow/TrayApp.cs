@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
-using System.Media;
 using Microsoft.Win32;
 using Replayflow.Core;
 
@@ -45,6 +44,7 @@ internal sealed class TrayApp : ApplicationContext
         _ffmpegPath = ffmpegPath;
         _settingsPath = settingsPath;
         _settings = AppSettings.Load(settingsPath);
+        _stats.AssignDrives(PhysicalDrive.IdOf(_settings.BufferFolder), PhysicalDrive.IdOf(_settings.ClipFolder));
 
         var menu = new ContextMenuStrip(); // Creating a control installs the WinForms SynchronizationContext.
         _ui = SynchronizationContext.Current!;
@@ -98,8 +98,11 @@ internal sealed class TrayApp : ApplicationContext
                     break;
                 case ControlCommand.GetStats:
                     return new(Status: CreateSnapshot(), Stats: _stats.Days);
+                case ControlCommand.Exit:
+                    _ = ExitAsync(); // Not awaited, because it also ends the connection this answer needs.
+                    break;
                 case ControlCommand.ReportTrim:
-                    _stats.AddTrim(request.WrittenBytes, request.FreedBytes);
+                    _stats.AddTrim(PhysicalDrive.IdOf(_settings.ClipFolder), request.WrittenBytes, request.FreedBytes);
                     break;
             }
             return new(Status: CreateSnapshot());
@@ -122,7 +125,8 @@ internal sealed class TrayApp : ApplicationContext
                 // Reads the settings on every start, so a new microphone only needs a restart of the sources.
                 (kind, track) => new WasapiSource(kind, track,
                     kind == AudioSourceKind.Microphone ? _settings.MicrophoneId : null),
-                ChildProcessJob.Add);
+                ChildProcessJob.Add,
+                availableMemory: SystemMemory.GetAvailableBytes);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -130,7 +134,8 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        _buffer.Written += _stats.AddRecording;
+        string drive = PhysicalDrive.IdOf(_settings.BufferFolder);
+        _buffer.Written += (length, bytes) => _stats.AddRecording(drive, length, bytes);
         _buffer.StatusChanged += status => _ui.Post(_ => ShowStatus(status), null);
         WarnIfDiskIsTooSmall();
         if (!_paused) _buffer.Start();
@@ -165,21 +170,22 @@ internal sealed class TrayApp : ApplicationContext
         if (_buffer is null) throw new ClipException("Nothing has been buffered yet.");
         string clip = await _buffer.SaveClipAsync(
             TimeSpan.FromSeconds(seconds), _settings.ClipFolder, _settings.SeparateAudioTracks);
-        _stats.AddClip(new FileInfo(clip).Length);
+        _stats.AddClip(PhysicalDrive.IdOf(clip), new FileInfo(clip).Length);
         return clip;
     }
 
     private async Task SaveClipAndNotifyAsync(int seconds)
     {
-        SystemSounds.Asterisk.Play(); // Immediate feedback, balloons are hidden while a game is in fullscreen.
+        Chime.Play(_settings.Sound, isSuccess: true); // Immediate feedback, messages are hidden while a game is in fullscreen.
         try
         {
             string clip = await SaveClipAsync(seconds);
-            Notify("Clip saved", $"{Path.GetFileName(clip)}\nClick to trim it.", ToolTipIcon.Info, clip);
+            if (_settings.ShowSavedMessage)
+                Notify("Clip saved", $"{Path.GetFileName(clip)}\nClick to trim it.", ToolTipIcon.Info, clip);
         }
         catch (Exception e) when (IsExpected(e))
         {
-            SystemSounds.Hand.Play();
+            Chime.Play(_settings.Sound, isSuccess: false);
             Notify("Clip could not be saved", e.Message, ToolTipIcon.Error);
         }
     }
@@ -301,6 +307,7 @@ internal sealed class TrayApp : ApplicationContext
 
     private void WarnIfDiskIsTooSmall()
     {
+        if (_settings.BufferInRam) return;
         try
         {
             string root = Path.GetPathRoot(Path.GetFullPath(_settings.BufferFolder))!;
@@ -330,7 +337,7 @@ internal sealed class TrayApp : ApplicationContext
     private void Notify(string title, string text, ToolTipIcon icon, string? clip = null)
     {
         _notifiedClip = clip;
-        _tray.ShowBalloonTip(5000, title, string.IsNullOrWhiteSpace(text) ? title : text, icon);
+        SilentBalloon.Show(_tray, title, string.IsNullOrWhiteSpace(text) ? title : text, icon);
     }
 
     private static bool IsExpected(Exception e) =>

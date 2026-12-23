@@ -33,17 +33,22 @@ public static class UsageHistory
         return buckets;
     }
 
-    /// <summary>Years until the SSD reaches its rating if the last month's pace continues.</summary>
+    /// <summary>Adds up the drives.</summary>
+    /// <returns>One entry per day, oldest first.</returns>
+    public static IReadOnlyList<DayStats> MergeDrives(IReadOnlyList<DayStats> entries) =>
+    [
+        .. entries.GroupBy(e => e.Day).OrderBy(g => g.Key).Select(g => new DayStats(
+            g.Key, g.Sum(e => e.RecordedSeconds), g.Sum(e => e.BufferBytes), g.Sum(e => e.Clips),
+            g.Sum(e => e.ClipBytes), g.Sum(e => e.FreedBytes))),
+    ];
+
+    /// <summary>What a year amounts to at the pace of the last month.</summary>
     /// <returns>Null as long as there is less than a week to judge by.</returns>
-    public static double? YearsUntil(long ratingBytes, IReadOnlyList<DayStats> days, DateOnly today)
+    public static double? BytesPerYear(IReadOnlyList<DayStats> days, DateOnly today)
     {
         int length = Math.Min(PaceDays, DaysSinceStart(days, today));
         if (length < MinDays) return null;
-
-        long recent = days.Where(d => d.Day > today.AddDays(-length)).Sum(d => d.WrittenBytes);
-        if (recent == 0) return null;
-        long left = Math.Max(0, ratingBytes - days.Sum(d => d.WrittenBytes));
-        return left / ((double)recent / length) / DaysPerYear;
+        return (double)days.Where(d => d.Day > today.AddDays(-length)).Sum(d => d.WrittenBytes) / length * DaysPerYear;
     }
 
     private static int DaysSinceStart(IReadOnlyList<DayStats> days, DateOnly today) =>

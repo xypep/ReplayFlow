@@ -7,7 +7,7 @@ namespace Replayflow.Core;
 public sealed class ClipException(string message) : Exception(message);
 
 /// <summary>Joins buffered segments and audio into an MP4. Video is copied, never re-encoded.</summary>
-public sealed class ClipExporter(string ffmpegPath, string tempFolder, Action<Process>? onProcessStarted = null)
+public sealed class ClipExporter(string ffmpegPath, IChunkStore store, string tempFolder, Action<Process>? onProcessStarted = null)
 {
     /// <param name="segments">Joinable segments in order. The clip starts at the first one's start.</param>
     /// <param name="end">Exact end of the clip, usually somewhere inside the last segment.</param>
@@ -22,17 +22,22 @@ public sealed class ClipExporter(string ffmpegPath, string tempFolder, Action<Pr
         try
         {
             TimeSpan start = segments[0].Start;
-            await File.WriteAllTextAsync(listPath, BuildConcatList(segments));
+            if (store is FileStore files) await File.WriteAllTextAsync(listPath, BuildConcatList(files, segments));
             await Task.Run(() =>
             {
                 for (int i = 0; i < tracks.Count; i++) tracks[i].Export(start, end, audioPaths[i]);
             });
 
-            List<string> arguments = BuildArguments(listPath, audioPaths, tracks, end - start,
+            string[] video = store is FileStore
+                ? ["-nostdin", "-f", "concat", "-safe", "0", "-i", listPath]
+                // Gaps between captures are real, FFmpeg must not close them.
+                : ["-dts_delta_threshold", "3600", "-f", "mpegts", "-i", "pipe:0"];
+            List<string> arguments = BuildArguments(video, audioPaths, tracks, end - start,
                 separateTracks, isHevc: segments[0].Format.StartsWith("hevc", StringComparison.Ordinal), partialPath);
 
             using var process = new FfmpegProcess(ffmpegPath, arguments, onProcessStarted);
             process.LowerPriority(); // The game matters more than finishing a second earlier.
+            if (store is not FileStore) await SendAsync(segments, process.Input);
             if (await process.WaitAsync(CancellationToken.None) != 0)
                 throw new ClipException($"FFmpeg could not write the clip:{Environment.NewLine}{process.Log}");
 
@@ -44,12 +49,31 @@ public sealed class ClipExporter(string ffmpegPath, string tempFolder, Action<Pr
         }
     }
 
-    private static string BuildConcatList(IReadOnlyList<VideoSegment> segments)
+    private async Task SendAsync(IReadOnlyList<VideoSegment> segments, Stream ffmpeg)
+    {
+        try
+        {
+            await using (ffmpeg)
+            {
+                foreach (VideoSegment segment in segments)
+                {
+                    await using Stream? data = store.OpenRead(segment.Name);
+                    if (data is not null) await data.CopyToAsync(ffmpeg);
+                }
+            }
+        }
+        catch (IOException)
+        {
+            // FFmpeg stops reading at the end of the clip. If it failed instead, its exit code tells.
+        }
+    }
+
+    private static string BuildConcatList(FileStore files, IReadOnlyList<VideoSegment> segments)
     {
         var list = new StringBuilder("ffconcat version 1.0\n");
         for (int i = 0; i < segments.Count; i++)
         {
-            string path = segments[i].Path.Replace('\\', '/').Replace("'", @"'\''");
+            string path = files.PathOf(segments[i].Name).Replace('\\', '/').Replace("'", @"'\''");
             list.Append(CultureInfo.InvariantCulture, $"file '{path}'\n");
             // By default FFmpeg analyses each segment almost completely, although the header is all it needs.
             list.Append("option probesize 100000\n");
@@ -62,11 +86,10 @@ public sealed class ClipExporter(string ffmpegPath, string tempFolder, Action<Pr
         return list.ToString();
     }
 
-    private static List<string> BuildArguments(string listPath, string[] audioPaths, IReadOnlyList<AudioTrack> tracks,
+    private static List<string> BuildArguments(string[] video, string[] audioPaths, IReadOnlyList<AudioTrack> tracks,
         TimeSpan duration, bool separateTracks, bool isHevc, string outputPath)
     {
-        List<string> args = ["-hide_banner", "-loglevel", "error", "-nostats", "-nostdin", "-y",
-            "-f", "concat", "-safe", "0", "-i", listPath];
+        List<string> args = ["-hide_banner", "-loglevel", "error", "-nostats", "-y", .. video];
         foreach (string path in audioPaths)
             args.AddRange(["-f", "s16le", "-ar", $"{AudioTrack.SampleRate}", "-ac", "2", "-i", path]);
 

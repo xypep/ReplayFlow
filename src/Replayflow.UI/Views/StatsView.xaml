@@ -75,14 +75,25 @@
                         <Viewbox Width="20" Height="20" Margin="0,0,10,0" TextElement.Foreground="{StaticResource TextDim}">
                             <Path Style="{StaticResource Icon}" Data="{StaticResource IconDisk}" />
                         </Viewbox>
-                        <TextBlock x:Name="WearText" DockPanel.Dock="Right" Style="{StaticResource FieldLabel}" />
-                        <TextBlock Text="SSD wear by Replayflow" Style="{StaticResource CardTitle}" />
+                        <TextBlock Text="SSD wear" Style="{StaticResource CardTitle}" />
                     </DockPanel>
-                    <ProgressBar x:Name="WearBar" Margin="0,12,0,8" />
-                    <DockPanel>
-                        <TextBlock x:Name="WearForecast" DockPanel.Dock="Right" Style="{StaticResource Hint}" />
-                        <TextBlock x:Name="WearDetail" Style="{StaticResource Hint}" />
-                    </DockPanel>
+                    <TextBlock x:Name="NoDrives" Text="Nothing written yet." Style="{StaticResource Hint}" Margin="0,12,0,0" />
+                    <ItemsControl x:Name="Drives" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,14,0,0">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Amount}" Style="{StaticResource FieldLabel}" Margin="12,0,0,0" />
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource FieldLabel}" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                    <ProgressBar Value="{Binding Share, Mode=OneTime}" Margin="0,8" />
+                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" />
+                                    <TextBlock Text="{Binding Forecast}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="BufferHint" Style="{StaticResource Hint}" Foreground="{StaticResource Warning}" Margin="0,12,0,0" />
                 </StackPanel>
             </Border>
         </StackPanel>

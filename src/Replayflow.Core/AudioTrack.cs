@@ -1,7 +1,7 @@
 namespace Replayflow.Core;
 
 /// <summary>
-/// Rolling on-disk buffer for one audio source (48 kHz, stereo, 16 bit PCM).
+/// Rolling buffer for one audio source (48 kHz, stereo, 16 bit PCM).
 /// Every sample has a fixed position on the <see cref="MonoClock"/> timeline. WASAPI delivers
 /// nothing while the system is silent, so gaps are simply never written and read back as silence.
 /// </summary>
@@ -19,20 +19,20 @@ public sealed class AudioTrack : IDisposable
     private const long ToleranceFrames = SampleRate * 12 / 100;
 
     private readonly Lock _gate = new();
-    private readonly string _pathPrefix;
+    private readonly IChunkStore _store;
     private readonly TimeSpan _origin;
     private long _nextFrame;
     private long _oldestChunk;
     private long _openChunk = -1;
-    private FileStream? _file;
+    private Stream? _file;
     private long _bytesWritten;
     private bool _disposed;
 
-    public AudioTrack(string folder, string name, TimeSpan origin)
+    public AudioTrack(IChunkStore store, string name, TimeSpan origin)
     {
         Name = name;
         _origin = origin;
-        _pathPrefix = Path.Combine(folder, $"a_{name}_");
+        _store = store;
     }
 
     public string Name { get; }
@@ -68,7 +68,7 @@ public sealed class AudioTrack : IDisposable
                 long offset = _nextFrame % ChunkFrames * BytesPerFrame;
                 int count = (int)Math.Min(pcm.Length, ChunkBytes - offset);
 
-                FileStream file = OpenForWriting(chunk);
+                Stream file = OpenForWriting(chunk);
                 long gap = Math.Max(0, offset - file.Position);
                 if (file.Position != offset) file.Position = offset; // Seeking past the end zero-fills.
                 file.Write(pcm[..count]);
@@ -115,7 +115,7 @@ public sealed class AudioTrack : IDisposable
             for (; _oldestChunk < keepFrom; _oldestChunk++)
             {
                 if (_oldestChunk == _openChunk) CloseFile();
-                File.Delete(ChunkPath(_oldestChunk)); // No-op for chunks that were entirely silent.
+                _store.Delete(ChunkName(_oldestChunk)); // No-op for chunks that were entirely silent.
             }
         }
     }
@@ -132,15 +132,14 @@ public sealed class AudioTrack : IDisposable
     // 48000 frames per 10^7 ticks, reduced to 3/625 so that whole frames are not lost to rounding.
     private long ToFrame(TimeSpan time) => (long)Math.Floor((time - _origin).Ticks * 3 / 625.0);
 
-    private string ChunkPath(long chunk) => $"{_pathPrefix}{chunk:D6}.pcm";
+    private string ChunkName(long chunk) => $"a_{Name}_{chunk:D6}.pcm";
 
-    private FileStream OpenForWriting(long chunk)
+    private Stream OpenForWriting(long chunk)
     {
         if (_file is null || _openChunk != chunk)
         {
             CloseFile();
-            _file = new FileStream(ChunkPath(chunk), FileMode.OpenOrCreate, FileAccess.Write,
-                FileShare.ReadWrite, bufferSize: 128 * 1024);
+            _file = _store.OpenWrite(ChunkName(chunk), (int)ChunkBytes);
             _openChunk = chunk;
         }
         return _file;
@@ -155,10 +154,9 @@ public sealed class AudioTrack : IDisposable
 
     private long CopyFromChunk(Stream output, byte[] buffer, long chunk, long offset, long wanted)
     {
-        string path = ChunkPath(chunk);
-        if (!File.Exists(path)) return 0;
+        using Stream? input = _store.OpenRead(ChunkName(chunk));
+        if (input is null) return 0;
 
-        using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         input.Position = offset;
         long copied = 0;
         while (copied < wanted)
