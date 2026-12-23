@@ -1,0 +1,61 @@
+using ReplayClip.Core;
+
+namespace ReplayClip.Tests;
+
+public sealed class SegmentRingTests
+{
+    private readonly SegmentRing _ring = new();
+
+    [Fact]
+    public void Select_ReturnsOverlappingSegmentsInOrder()
+    {
+        for (int i = 0; i < 10; i++) Add(i * 2, i * 2 + 2);
+
+        Assert.Equal([4, 6, 8, 10], Select(5, 11));
+    }
+
+    [Fact]
+    public void Select_BridgesShortGapButStopsAtLongOne()
+    {
+        Add(0, 2);
+        Add(60, 62);
+        Add(65, 67);
+
+        Assert.Equal([60, 65], Select(0, 67));
+    }
+
+    [Fact]
+    public void Select_StopsWhenFormatChanges()
+    {
+        Add(0, 2, "h264 1920x1080");
+        Add(2, 4, "h264 1280x720");
+        Add(4, 6, "h264 1280x720");
+
+        Assert.Equal([2, 4], Select(0, 6));
+    }
+
+    [Fact]
+    public void Prune_DeletesExpiredFiles()
+    {
+        using var folder = new TempFolder();
+        string old = folder.File("old.ts"), current = folder.File("new.ts");
+        File.WriteAllText(old, "");
+        File.WriteAllText(current, "");
+        _ring.Add(new(old, Seconds(0), Seconds(2), "f"));
+        _ring.Add(new(current, Seconds(2), Seconds(4), "f"));
+
+        _ring.Prune(Seconds(3));
+
+        Assert.False(File.Exists(old));
+        Assert.True(File.Exists(current));
+        Assert.Equal([2], Select(0, 4));
+    }
+
+    private static TimeSpan Seconds(double s) => TimeSpan.FromSeconds(s);
+
+    private void Add(double start, double end, string format = "f") =>
+        _ring.Add(new($"{start}.ts", Seconds(start), Seconds(end), format));
+
+    private IEnumerable<double> Select(double from, double to) =>
+        _ring.Select(Seconds(from), Seconds(to)).Select(s => s.Start.TotalSeconds);
+}

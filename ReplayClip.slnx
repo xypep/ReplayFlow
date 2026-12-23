@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ReplayClip.Core/ReplayClip.Core.csproj" />
+    <Project Path="src/ReplayClip/ReplayClip.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ReplayClip.Tests/ReplayClip.Tests.csproj" />
+  </Folder>
+</Solution>

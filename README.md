@@ -1,1 +1,67 @@
-# www
+# ReplayClip
+
+Leichtgewichtiger Clip-Recorder für Windows 10/11 (wie Medal, nur lokal): nimmt dauerhaft die letzten 30 Minuten auf und speichert per Hotkey einen Clip. Kein Account, kein Upload, kein Internet.
+
+## Installation
+
+Voraussetzungen: [.NET 10 SDK](https://dotnet.microsoft.com/download) und ein aktueller NVIDIA-Treiber.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+- Ergebnis: `dist\ReplayClip.exe`. Den Ordner `dist` komplett verschieben, nicht nur die `.exe`.
+- Internet braucht nur dieser Build (NuGet, FFmpeg), nicht die App.
+- `-SelfContained` packt die .NET Runtime mit ein, dann muss auf dem Ziel-PC nichts installiert sein.
+
+## Bedienung
+
+Die App läuft als Icon im Tray: rot = Aufnahme läuft, grau = pausiert oder Fehler.
+
+| Hotkey (Standard) | Speichert |
+|---|---|
+| `Ctrl+Shift+F8` | letzte 30 Sekunden |
+| `Ctrl+Shift+F9` | letzte 5 Minuten |
+| `Ctrl+Shift+F10` | letzte 30 Minuten |
+
+- Alles Weitere (Hotkeys, Längen, FPS, Bitrate, Monitor, Auflösung, Mikrofon, Ordner, Autostart) unter **Settings...** im Tray-Menü.
+- Clips landen in `Videos\ReplayClip`.
+- Der Ton beim Drücken bestätigt den Hotkey; die Benachrichtigung kommt, wenn die Datei fertig ist.
+
+## Gut zu wissen
+
+- **Speicherplatz:** Der Puffer liegt auf der Festplatte, nicht im RAM. Bei 20 Mbit/s sind das bis zu ca. 5,2 GB. Er wird beim Beenden gelöscht.
+- **Zwei Tonspuren:** System und Mikrofon sind getrennt. Viele Player und Discord spielen nur die erste Spur ab. Wer Clips direkt teilt, schaltet **Separate tracks** aus, dann werden beide gemischt.
+- **Clip-Länge:** Ein Clip beginnt am letzten Keyframe und kann daher bis zu 2 Sekunden länger sein. Dafür wird das Video ohne Neukodierung kopiert.
+- **Auflösung:** Der gewählte Wert ist die maximale Bildhöhe. Kleinere Monitore werden nie hochskaliert.
+- **Mikrofon:** `Windows default` folgt dem Standardgerät. Ein fest gewähltes Mikrofon wird nie durch ein anderes ersetzt; ist es abgesteckt, bleibt die Spur stumm.
+- **Encoder prüfen:** Das Tray-Menü zeigt den aktiven Encoder. Steht dort `CPU`, läuft NVENC nicht, meist wegen eines veralteten Treibers.
+- **Nicht aufnehmbar:** Kopiergeschützte Inhalte (Netflix usw.), der Sperrbildschirm und UAC-Dialoge.
+
+## Anti-Cheat
+
+ReplayClip nimmt den Bildschirm auf, nicht das Spiel. Es gibt keine DLL-Injection, keine Hooks, kein Overlay, keinen Zugriff auf Spielprozesse oder deren Speicher, keinen Treiber und keine Admin-Rechte. Hotkeys laufen über das normale `RegisterHotKey`.
+
+| Anti-Cheat | Stand (Dezember 2026) |
+|---|---|
+| BattlEye | FAQ: kein Bann für Nicht-Cheat-Programme wie Fraps oder Overlays |
+| VAC / CS2 Trusted Mode | Blockiert fremde Dateien im Spiel; ReplayClip lädt dort keine |
+| Vanguard | Geht gegen Speicherzugriffe vor; eine Allowlist gibt es laut Riot nicht |
+| FACEIT | Unterstützt offizielles OBS; zu Desktop-Aufnahme keine Aussage gefunden |
+| EAC, RICOCHET | Keine offizielle Aussage gefunden |
+
+Eine Garantie ist das nicht: Kein Hersteller hat ReplayClip freigegeben, und mit laufenden Anti-Cheats wurde es nicht getestet. Regeln einzelner Turniere können Aufnahmesoftware zusätzlich einschränken.
+
+## Aufbau
+
+```
+src/ReplayClip.Core    Puffer, FFmpeg-Steuerung, Export (plattformneutral, getestet)
+src/ReplayClip         Windows-App: Tray, Hotkeys, WASAPI-Audio, Settings
+tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe im PATH)
+```
+
+- FFmpeg greift den Bildschirm per Desktop Duplication ab und kodiert mit NVENC. Die Frames verlassen die GPU dabei nicht.
+- Das Video landet in 2-Sekunden-Segmenten, der Ton separat als PCM. Beide teilen sich eine monotone Uhr.
+- Beim Hotkey werden die passenden Segmente zusammengefügt; nur der Ton wird kodiert.
+
+FFmpeg steht in der hier verwendeten Variante unter der GPL, NAudio unter MIT.
