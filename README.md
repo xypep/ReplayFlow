@@ -6,13 +6,26 @@ Leichtgewichtiger Clip-Recorder für Windows 10/11 (wie Medal, nur lokal): nimmt
 
 ## Installation
 
-Voraussetzungen: [.NET 10 SDK](https://dotnet.microsoft.com/download) und ein aktueller NVIDIA-Treiber.
+Voraussetzungen: [Git](https://git-scm.com/downloads/win), [.NET 10 SDK](https://dotnet.microsoft.com/download) und ein aktueller NVIDIA-Treiber.
 
 ```powershell
+git clone https://github.com/xypep/www.git ReplayClip
+cd ReplayClip
 powershell -ExecutionPolicy Bypass -File build.ps1
+.\dist\ReplayClip.exe
 ```
 
-- Starten: `dist\ReplayClip.exe`. Den Ordner `dist` komplett verschieben, nicht nur die `.exe`.
+Aktualisieren: ReplayClip über `Exit` im Tray-Menü beenden, dann im selben Ordner:
+
+```powershell
+git checkout main
+git pull
+powershell -ExecutionPolicy Bypass -File build.ps1
+.\dist\ReplayClip.exe
+```
+
+- **`build.ps1` ist nicht vorhanden:** Der Ordner ist veraltet oder du bist im falschen. `git pull` holt den aktuellen Stand, `dir` muss danach `build.ps1` zeigen.
+- **Verschieben:** immer den ganzen Ordner `dist`, nicht nur die `.exe`.
 - Internet braucht nur dieser Build (NuGet, FFmpeg), nicht die App.
 - `-SelfContained` packt die .NET Runtime mit ein, dann muss auf dem Ziel-PC nichts installiert sein.
 
