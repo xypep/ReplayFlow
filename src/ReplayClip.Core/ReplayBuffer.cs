@@ -99,7 +99,7 @@ public sealed class ReplayBuffer : IAsyncDisposable
             try
             {
                 Directory.CreateDirectory(clipFolder);
-                string path = UniquePath(clipFolder, $"Clip {timestamp:yyyy-MM-dd HH-mm-ss}");
+                string path = ClipFiles.UniquePath(clipFolder, $"Clip {timestamp:yyyy-MM-dd HH-mm-ss}");
                 await _exporter.ExportAsync(segments, [.. _tracks.Values], end, separateAudioTracks, path);
                 return path;
             }
@@ -166,22 +166,8 @@ public sealed class ReplayBuffer : IAsyncDisposable
         {
             foreach (string file in Directory.EnumerateFiles(_folder, pattern))
             {
-                try
-                {
-                    File.Delete(file);
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    // Still in use; the next start gets another chance.
-                }
+                ClipFiles.TryDelete(file); // If still in use, the next start gets another chance.
             }
         }
-    }
-
-    private static string UniquePath(string folder, string name)
-    {
-        string path = Path.Combine(folder, name + ".mp4");
-        for (int i = 2; File.Exists(path); i++) path = Path.Combine(folder, $"{name} ({i}).mp4");
-        return path;
     }
 }

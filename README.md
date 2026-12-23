@@ -28,6 +28,18 @@ Die App läuft als Icon im Tray: rot = Aufnahme läuft, grau = pausiert oder Feh
 - Clips landen in `Videos\ReplayClip`.
 - Der Ton beim Drücken bestätigt den Hotkey; die Benachrichtigung kommt, wenn die Datei fertig ist.
 
+## Clips kürzen
+
+`Edit clip...` im Tray-Menü oder ein Klick auf die Meldung `Clip saved` öffnet den Editor.
+
+1. Auf die Zeitleiste klicken, um eine Stelle anzusehen (`←`/`→` springt 5 Sekunden, mit `Shift` 1 Minute).
+2. Die gelben Griffe ziehen oder `I` (Start) und `O` (Ende) drücken.
+3. `Save as new clip` behält das Original, `Replace original` löscht den Rest endgültig.
+
+- Geschnitten wird ohne Neukodierung, also schnell und verlustfrei. Der Clip beginnt dadurch bis zu 2 Sekunden früher.
+- Mehrere gute Stellen: nacheinander jeweils mit `Save as new clip` speichern.
+- Der Editor ist ein eigener Prozess und nur geladen, solange er offen ist.
+
 ## Gut zu wissen
 
 - **Speicherplatz:** Der Puffer liegt auf der Festplatte, nicht im RAM. Bei 20 Mbit/s sind das bis zu ca. 5,2 GB. Er wird beim Beenden gelöscht.
@@ -55,8 +67,8 @@ Eine Garantie ist das nicht: Kein Hersteller hat ReplayClip freigegeben, und mit
 ## Aufbau
 
 ```
-src/ReplayClip.Core    Puffer, FFmpeg-Steuerung, Export (plattformneutral, getestet)
-src/ReplayClip         Windows-App: Tray, Hotkeys, WASAPI-Audio, Settings
+src/ReplayClip.Core    Puffer, FFmpeg-Steuerung, Export, Schnitt (plattformneutral, getestet)
+src/ReplayClip         Windows-App: Tray, Hotkeys, WASAPI-Audio, Settings, Editor
 tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe im PATH)
 ```
 

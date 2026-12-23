@@ -9,9 +9,6 @@ public sealed class ClipException(string message) : Exception(message);
 /// <summary>Joins buffered segments and audio into an MP4. Video is copied, never re-encoded.</summary>
 public sealed class ClipExporter(string ffmpegPath, string tempFolder, Action<Process>? onProcessStarted = null)
 {
-    // Moving the index to the front rewrites the whole file, which only pays off for clips one would upload.
-    private static readonly TimeSpan FastStartLimit = TimeSpan.FromMinutes(5);
-
     /// <param name="segments">Joinable segments in order. The clip starts at the first one's start.</param>
     /// <param name="end">Exact end of the clip, usually somewhere inside the last segment.</param>
     public async Task ExportAsync(IReadOnlyList<VideoSegment> segments, IReadOnlyList<AudioTrack> tracks,
@@ -43,7 +40,7 @@ public sealed class ClipExporter(string ffmpegPath, string tempFolder, Action<Pr
         }
         finally
         {
-            foreach (string path in (string[])[listPath, partialPath, .. audioPaths]) TryDelete(path);
+            foreach (string path in (string[])[listPath, partialPath, .. audioPaths]) ClipFiles.TryDelete(path);
         }
     }
 
@@ -88,20 +85,8 @@ public sealed class ClipExporter(string ffmpegPath, string tempFolder, Action<Pr
         if (isHevc) args.AddRange(["-tag:v", "hvc1"]); // Needed by most non-FFmpeg players.
         // Audio encoding dominates the export time; the fast coder halves it.
         if (tracks.Count > 0) args.AddRange(["-c:a", "aac", "-aac_coder", "fast", "-b:a", "192k"]);
-        if (duration <= FastStartLimit) args.AddRange(["-movflags", "+faststart"]);
+        if (duration <= ClipFiles.FastStartLimit) args.AddRange(["-movflags", "+faststart"]);
         args.AddRange(["-t", duration.TotalSeconds.ToString("F6", CultureInfo.InvariantCulture), "-f", "mp4", outputPath]);
         return args;
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // Leftovers are removed on the next start.
-        }
     }
 }
