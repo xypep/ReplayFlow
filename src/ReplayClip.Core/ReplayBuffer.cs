@@ -60,6 +60,19 @@ public sealed class ReplayBuffer : IAsyncDisposable
     /// <summary>Raised on a worker thread.</summary>
     public event Action<RecorderStatus>? StatusChanged;
 
+    /// <summary>Length of the longest clip that could be saved right now.</summary>
+    public TimeSpan BufferedLength
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (_ring.LastEnd is not { } end) return TimeSpan.Zero;
+                return end - _ring.Select(TimeSpan.MinValue, end)[0].Start;
+            }
+        }
+    }
+
     public void Start()
     {
         if (_audioSources.Count == 0)

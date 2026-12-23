@@ -38,10 +38,12 @@ if (-not (Test-Path $ffmpeg)) {
     Remove-Item $zip, $sums
 }
 
-$project = Join-Path (Join-Path (Join-Path $PSScriptRoot 'src') 'ReplayClip') 'ReplayClip.csproj'
 $mode = if ($SelfContained) { '--self-contained' } else { '--no-self-contained' }
-dotnet publish $project -c Release -r win-x64 $mode -o $dist -p:DebugType=none
-if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+foreach ($name in 'ReplayClip', 'ReplayClip.UI') {
+    $project = Join-Path (Join-Path (Join-Path $PSScriptRoot 'src') $name) "$name.csproj"
+    dotnet publish $project -c Release -r win-x64 $mode -o $dist -p:DebugType=none
+    if ($LASTEXITCODE -ne 0) { throw "Building $name failed. If ReplayClip is running, exit it first." }
+}
 
 Copy-Item $ffmpeg $dist -Force
 Write-Host "Done: $(Join-Path $dist 'ReplayClip.exe')"

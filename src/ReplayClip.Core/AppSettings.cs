@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ReplayClip.Core;
 
@@ -50,6 +51,7 @@ public sealed record AppSettings
             other.RecordSystemAudio, other.RecordMicrophone, other.BufferFolder);
 
     /// <summary>Approximate disk usage of a full buffer (video plus uncompressed audio).</summary>
+    [JsonIgnore]
     public long EstimatedBufferBytes
     {
         get

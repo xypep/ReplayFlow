@@ -1,0 +1,40 @@
+<UserControl x:Class="ReplayClip.UI.Views.EditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ReplayClip.UI.Controls">
+    <Grid Margin="24,14,24,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="-6,0,0,10">
+            <Button Style="{StaticResource IconButton}" ToolTip="Back to the clips" Click="OnBack">
+                <Viewbox><Path Style="{StaticResource Icon}" Data="{StaticResource IconBack}" /></Viewbox>
+            </Button>
+            <Button DockPanel.Dock="Right" Content="Open in player" Click="OnPlay" />
+            <TextBlock x:Name="ClipName" Style="{StaticResource CardTitle}" FontSize="16" Margin="6,0" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <Border Grid.Row="1" Background="Black" BorderBrush="{StaticResource Line}" BorderThickness="1">
+            <Image x:Name="Preview" Stretch="Uniform" />
+        </Border>
+
+        <c:TimelineBar x:Name="Timeline" Grid.Row="2" Height="58" Margin="0,12,0,0" />
+
+        <DockPanel Grid.Row="3" Margin="0,10,0,12">
+            <TextBlock x:Name="Position" DockPanel.Dock="Right" Style="{StaticResource Hint}" />
+            <TextBlock x:Name="Selection" Style="{StaticResource FieldLabel}" />
+        </DockPanel>
+
+        <DockPanel Grid.Row="4" LastChildFill="False">
+            <Button x:Name="SetStart" Content="Set start (I)" Click="OnSetStart" Margin="0,0,8,0" />
+            <Button x:Name="SetEnd" Content="Set end (O)" Click="OnSetEnd" />
+            <Button x:Name="SaveNew" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Save as new clip" Click="OnSaveNew" Margin="8,0,0,0" />
+            <Button x:Name="Replace" DockPanel.Dock="Right" Content="Replace original" Click="OnReplace" />
+        </DockPanel>
+    </Grid>
+</UserControl>

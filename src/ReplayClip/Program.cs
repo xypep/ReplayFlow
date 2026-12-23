@@ -5,20 +5,26 @@ namespace ReplayClip;
 
 internal static class Program
 {
-    private const string EditArgument = "--edit";
+    /// <summary>Passed by autostart, so that no window pops up at every logon.</summary>
+    private const string BackgroundArgument = "--background";
 
     [STAThread]
     private static void Main(string[] args)
     {
-        // A failing button or menu item is no reason to stop recording.
+        // A failing menu item is no reason to stop recording.
         Application.ThreadException += (_, e) =>
         {
-            WriteCrashLog(e.Exception);
-            MessageBox.Show($"{e.Exception.Message}\n\nDetails are in crash.log next to the settings file.",
+            CrashLog.Write(e.Exception);
+            MessageBox.Show($"{e.Exception.Message}\n\nDetails: {CrashLog.FilePath}",
                 "ReplayClip: Unexpected error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         };
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => WriteCrashLog(e.ExceptionObject);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => CrashLog.Write(e.ExceptionObject);
         ApplicationConfiguration.Initialize();
+
+        if (!args.Contains(BackgroundArgument)) OpenWindow();
+
+        using var mutex = new Mutex(initiallyOwned: true, @"Local\ReplayClip", out bool isFirstInstance);
+        if (!isFirstInstance) return;
 
         string ffmpegPath = Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");
         if (!File.Exists(ffmpegPath))
@@ -28,41 +34,25 @@ internal static class Program
             return;
         }
 
-        if (args is [EditArgument, ..])
-        {
-            EditorForm.Run(ffmpegPath, args.ElementAtOrDefault(1));
-            return;
-        }
-
-        using var mutex = new Mutex(initiallyOwned: true, @"Local\ReplayClip", out bool isFirstInstance);
-        if (!isFirstInstance) return;
-
         Application.Run(new TrayApp(ffmpegPath, AppSettings.DefaultPath));
     }
 
     /// <summary>
-    /// Runs the editor as a separate process. While only recording, nothing of it is loaded; closing it
-    /// returns all of its memory, and a crash in there cannot interrupt the recording.
+    /// The window is a program of its own. While only recording, nothing of it is loaded; closing it returns
+    /// all of its memory, and a crash in there cannot interrupt the recording.
     /// </summary>
-    /// <param name="clip">Null lets the user pick one.</param>
-    public static void StartEditor(string? clip)
+    /// <param name="clip">Clip to open in the editor.</param>
+    public static void OpenWindow(string? clip = null)
     {
-        string[] arguments = clip is null ? [EditArgument] : [EditArgument, clip];
-        Process.Start(Environment.ProcessPath!, arguments).Dispose();
-    }
-
-    /// <summary>A tray app has no console, so without this file a crash would leave no trace.</summary>
-    private static void WriteCrashLog(object exception)
-    {
+        string path = Path.Combine(AppContext.BaseDirectory, "ReplayClip.UI.exe");
         try
         {
-            string folder = Path.GetDirectoryName(AppSettings.DefaultPath)!;
-            Directory.CreateDirectory(folder);
-            File.AppendAllText(Path.Combine(folder, "crash.log"), $"{DateTime.Now:s}\n{exception}\n\n");
+            Process.Start(path, clip is null ? [] : [clip]).Dispose();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (System.ComponentModel.Win32Exception e)
         {
-            // Nothing sensible left to do.
+            MessageBox.Show($"The window could not be opened:\n{path}\n\n{e.Message}",
+                "ReplayClip", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

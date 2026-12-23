@@ -6,7 +6,10 @@ using ReplayClip.Core;
 
 namespace ReplayClip;
 
-/// <summary>Tray icon, menu and hotkeys. Everything in here runs on the UI thread unless noted.</summary>
+/// <summary>
+/// Owns the recording: tray icon, menu, hotkeys, and the requests of the window. Everything in here runs on
+/// the UI thread unless noted.
+/// </summary>
 internal sealed class TrayApp : ApplicationContext
 {
     private const int MaxTooltipLength = 127; // Limit of NotifyIcon.Text
@@ -15,20 +18,23 @@ internal sealed class TrayApp : ApplicationContext
     private readonly string _settingsPath;
     private readonly SynchronizationContext _ui;
     private readonly HotkeyManager _hotkeys = new();
-    private readonly Icon _activeIcon = CreateIcon(Color.Crimson);
+    private readonly ControlServer _control;
+    private readonly SemaphoreSlim _transition = new(1, 1); // Stopping takes a moment; changes must not overlap.
+    private readonly System.Windows.Forms.Timer _hotkeyResumeTimer = new() { Interval = 20_000 };
+    private readonly Icon _activeIcon = CreateIcon(Color.FromArgb(25, 194, 51));
     private readonly Icon _idleIcon = CreateIcon(Color.Gray);
     private readonly NotifyIcon _tray;
     private readonly ToolStripMenuItem _statusItem = new("Starting...") { Enabled = false };
     private readonly ToolStripMenuItem _saveMenu = new("Save clip");
     private readonly ToolStripMenuItem _pauseItem = new("Pause recording");
-    private readonly ToolStripMenuItem _settingsItem = new("Settings...");
 
     private AppSettings _settings;
     private ReplayBuffer? _buffer;
+    private RecorderStatus _status = new(RecorderState.Starting);
+    private string? _hotkeyProblem;
     private string? _notifiedClip; // Clip the visible balloon is about, if any.
     private bool _paused;
     private bool _hasRecorded;
-    private bool _isTransitioning;
     private bool _isExiting;
 
     public TrayApp(string ffmpegPath, string settingsPath)
@@ -39,25 +45,61 @@ internal sealed class TrayApp : ApplicationContext
 
         var menu = new ContextMenuStrip(); // Creating a control installs the WinForms SynchronizationContext.
         _ui = SynchronizationContext.Current!;
-        _pauseItem.Click += async (_, _) => await TogglePauseAsync();
-        _settingsItem.Click += async (_, _) => await EditSettingsAsync();
+        _pauseItem.Click += async (_, _) => await SetPausedAsync(!_paused);
         menu.Items.AddRange([
             _statusItem, new ToolStripSeparator(),
+            new ToolStripMenuItem("Open ReplayClip", null, (_, _) => Program.OpenWindow()),
             _saveMenu, _pauseItem,
-            new ToolStripMenuItem("Edit clip...", null, (_, _) => Program.StartEditor(null)),
             new ToolStripMenuItem("Open clip folder", null, (_, _) => OpenClipFolder()),
-            _settingsItem, new ToolStripSeparator(),
+            new ToolStripSeparator(),
             new ToolStripMenuItem("Exit", null, async (_, _) => await ExitAsync()),
         ]);
 
         _tray = new NotifyIcon { Icon = _idleIcon, Text = "ReplayClip", ContextMenuStrip = menu, Visible = true };
-        _tray.DoubleClick += (_, _) => OpenClipFolder();
+        _tray.DoubleClick += (_, _) => Program.OpenWindow();
         _tray.BalloonTipClicked += (_, _) => EditNotifiedClip();
+        _hotkeyResumeTimer.Tick += (_, _) => ApplyHotkeys();
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
         ApplyHotkeys();
         StartBuffer();
+        _control = new ControlServer(ControlChannel.RecorderPipe, request => OnUiThreadAsync(() => HandleAsync(request)));
     }
+
+    private async Task<ControlResponse> HandleAsync(ControlRequest request)
+    {
+        try
+        {
+            switch (request.Command)
+            {
+                case ControlCommand.SaveClip:
+                    return new(ClipPath: await SaveClipAsync(request.Seconds), Status: CreateSnapshot());
+                case ControlCommand.SetPaused:
+                    await SetPausedAsync(request.Paused);
+                    break;
+                case ControlCommand.ReloadSettings:
+                    await ApplySettingsAsync(AppSettings.Load(_settingsPath));
+                    break;
+                case ControlCommand.SuspendHotkeys:
+                    // Otherwise the window could not record a combination that is currently active. The timer
+                    // brings them back should the window never do so.
+                    _hotkeys.Clear();
+                    _hotkeyResumeTimer.Start();
+                    break;
+                case ControlCommand.ResumeHotkeys:
+                    ApplyHotkeys();
+                    break;
+            }
+            return new(Status: CreateSnapshot());
+        }
+        catch (Exception e) when (IsExpected(e))
+        {
+            return new(Error: e.Message, Status: CreateSnapshot());
+        }
+    }
+
+    private RecorderSnapshot CreateSnapshot() => new(
+        _status.State, _status.Detail, _buffer?.BufferedLength.TotalSeconds ?? 0, _settings.BufferMinutes, _hotkeyProblem);
 
     private void StartBuffer()
     {
@@ -85,6 +127,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (_isExiting) return; // Posted by the recorder while shutting down; the tray icon may be gone.
 
+        _status = status;
         string text = status.State switch
         {
             RecorderState.Recording => $"Recording last {_settings.BufferMinutes} min ({status.Detail})",
@@ -104,18 +147,19 @@ internal sealed class TrayApp : ApplicationContext
             Notify("Recording does not start", status.Detail, ToolTipIcon.Error);
     }
 
-    private async Task SaveClipAsync(int seconds)
+    private Task<string> SaveClipAsync(int seconds) => _buffer is { } buffer
+        ? buffer.SaveClipAsync(TimeSpan.FromSeconds(seconds), _settings.ClipFolder, _settings.SeparateAudioTracks)
+        : throw new ClipException("Nothing has been buffered yet.");
+
+    private async Task SaveClipAndNotifyAsync(int seconds)
     {
-        if (_buffer is not { } buffer) return;
         SystemSounds.Asterisk.Play(); // Immediate feedback, balloons are hidden while a game is in fullscreen.
         try
         {
-            string clip = await buffer.SaveClipAsync(
-                TimeSpan.FromSeconds(seconds), _settings.ClipFolder, _settings.SeparateAudioTracks);
+            string clip = await SaveClipAsync(seconds);
             Notify("Clip saved", $"{Path.GetFileName(clip)}\nClick to trim it.", ToolTipIcon.Info, clip);
         }
-        catch (Exception e) when (e is ClipException or IOException or UnauthorizedAccessException
-                                      or System.ComponentModel.Win32Exception)
+        catch (Exception e) when (IsExpected(e))
         {
             SystemSounds.Hand.Play();
             Notify("Clip could not be saved", e.Message, ToolTipIcon.Error);
@@ -124,59 +168,46 @@ internal sealed class TrayApp : ApplicationContext
 
     private void ApplyHotkeys()
     {
+        _hotkeyResumeTimer.Stop();
         _hotkeys.Clear();
         _saveMenu.DropDownItems.Clear();
         var taken = new List<string>();
         foreach (HotkeySetting hotkey in _settings.Hotkeys.Where(h => h.Keys != 0))
         {
-            var keys = (Keys)hotkey.Keys;
-            async void Save() => await SaveClipAsync(hotkey.Seconds);
-            if (!_hotkeys.TryRegister(keys, Save)) taken.Add(HotkeyBox.Format(keys));
+            async void Save() => await SaveClipAndNotifyAsync(hotkey.Seconds);
+            string name = HotkeyText.Format(hotkey.Keys);
+            if (!_hotkeys.TryRegister((Keys)hotkey.Keys, Save)) taken.Add(name);
 
-            _saveMenu.DropDownItems.Add(new ToolStripMenuItem($"Last {FormatDuration(hotkey.Seconds)}", null, (_, _) => Save())
-            {
-                ShortcutKeyDisplayString = HotkeyBox.Format(keys),
-            });
+            _saveMenu.DropDownItems.Add(
+                new ToolStripMenuItem($"Last {HotkeyText.FormatDuration(hotkey.Seconds)}", null, (_, _) => Save())
+                {
+                    ShortcutKeyDisplayString = name,
+                });
         }
         _saveMenu.Enabled = _saveMenu.DropDownItems.Count > 0;
 
-        if (taken.Count > 0)
-            Notify("Hotkey already in use", $"{string.Join(", ", taken)} belongs to another app. Choose a different one in Settings.",
-                ToolTipIcon.Warning);
+        string? problem = taken.Count == 0 ? null : $"{string.Join(", ", taken)} belongs to another app.";
+        if (problem is not null && problem != _hotkeyProblem)
+            Notify("Hotkey already in use", $"{problem} Choose a different one in the settings.", ToolTipIcon.Warning);
+        _hotkeyProblem = problem;
     }
 
-    private Task TogglePauseAsync() => RunTransitionAsync(async () =>
+    private Task SetPausedAsync(bool paused) => RunTransitionAsync(async () =>
     {
-        _paused = !_paused;
-        _pauseItem.Text = _paused ? "Resume recording" : "Pause recording";
+        if (paused == _paused) return;
+        _paused = paused;
+        _pauseItem.Text = paused ? "Resume recording" : "Pause recording";
         if (_buffer is null) return;
-        if (_paused) await _buffer.StopAsync();
+        if (paused) await _buffer.StopAsync();
         else _buffer.Start();
     });
 
-    private Task EditSettingsAsync() => RunTransitionAsync(async () =>
+    private Task ApplySettingsAsync(AppSettings settings) => RunTransitionAsync(async () =>
     {
-        // Otherwise the dialog could not record a combination that is currently active.
-        _hotkeys.Clear();
-        using var form = new SettingsForm(_settings);
-        if (form.ShowDialog() != DialogResult.OK)
-        {
-            ApplyHotkeys();
-            return;
-        }
-
-        bool needsNewBuffer = _settings.RequiresNewBuffer(form.Result) || _buffer is null;
-        bool microphoneChanged = _settings.MicrophoneId != form.Result.MicrophoneId;
-        _settings = form.Result;
+        bool needsNewBuffer = _settings.RequiresNewBuffer(settings) || _buffer is null;
+        bool microphoneChanged = _settings.MicrophoneId != settings.MicrophoneId;
+        _settings = settings;
         ApplyHotkeys();
-        try
-        {
-            _settings.Save(_settingsPath);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Notify("Settings could not be saved", e.Message, ToolTipIcon.Error);
-        }
 
         if (needsNewBuffer)
         {
@@ -191,42 +222,61 @@ internal sealed class TrayApp : ApplicationContext
         }
     });
 
-    /// <summary>Stopping the capture takes a moment. Prevents a second change from starting meanwhile.</summary>
     private async Task RunTransitionAsync(Func<Task> action)
     {
-        if (_isTransitioning) return;
-        _isTransitioning = true;
-        _pauseItem.Enabled = _settingsItem.Enabled = false;
+        await _transition.WaitAsync();
         try
         {
-            await action();
+            if (!_isExiting) await action();
         }
         finally
         {
-            _isTransitioning = false;
-            _pauseItem.Enabled = _settingsItem.Enabled = true;
+            _transition.Release();
         }
     }
 
     // May be raised on a different thread.
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e) => _ui.Post(async _ =>
-    {
-        if (_buffer is null || _paused || _isTransitioning) return;
-        if (e.Mode == PowerModes.Suspend) await _buffer.StopAsync();
-        else if (e.Mode == PowerModes.Resume) _buffer.Start();
-    }, null);
+        await RunTransitionAsync(async () =>
+        {
+            if (_buffer is null || _paused) return;
+            if (e.Mode == PowerModes.Suspend) await _buffer.StopAsync();
+            else if (e.Mode == PowerModes.Resume) _buffer.Start();
+        }), null);
 
     private async Task ExitAsync()
     {
-        if (_isTransitioning) return;
-        _isTransitioning = _isExiting = true;
+        await _transition.WaitAsync(); // Never released: nothing may start from here on.
+        if (_isExiting) return;
+        _isExiting = true;
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        _hotkeyResumeTimer.Dispose();
         _hotkeys.Dispose();
         _statusItem.Text = _tray.Text = "ReplayClip: Exiting...";
+        // Short, because usually no window is open.
+        await ControlChannel.SendAsync(ControlChannel.WindowPipe, new(ControlCommand.Close), TimeSpan.FromMilliseconds(500));
+        await _control.DisposeAsync();
         if (_buffer is not null) await _buffer.DisposeAsync();
         _tray.Visible = false;
         _tray.Dispose();
         ExitThread();
+    }
+
+    private Task<T> OnUiThreadAsync<T>(Func<Task<T>> action)
+    {
+        var result = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ui.Post(async _ =>
+        {
+            try
+            {
+                result.SetResult(await action());
+            }
+            catch (Exception e)
+            {
+                result.SetException(e);
+            }
+        }, null);
+        return result.Task;
     }
 
     private void WarnIfDiskIsTooSmall()
@@ -254,7 +304,7 @@ internal sealed class TrayApp : ApplicationContext
 
     private void EditNotifiedClip()
     {
-        if (File.Exists(_notifiedClip)) Program.StartEditor(_notifiedClip);
+        if (File.Exists(_notifiedClip)) Program.OpenWindow(_notifiedClip);
     }
 
     private void Notify(string title, string text, ToolTipIcon icon, string? clip = null)
@@ -263,8 +313,8 @@ internal sealed class TrayApp : ApplicationContext
         _tray.ShowBalloonTip(5000, title, string.IsNullOrWhiteSpace(text) ? title : text, icon);
     }
 
-    private static string FormatDuration(int seconds) =>
-        seconds % 60 == 0 ? $"{seconds / 60} min" : $"{seconds} s";
+    private static bool IsExpected(Exception e) =>
+        e is ClipException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception;
 
     private static Icon CreateIcon(Color color)
     {

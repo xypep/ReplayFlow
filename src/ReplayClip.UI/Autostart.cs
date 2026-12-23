@@ -1,11 +1,13 @@
 using Microsoft.Win32;
 
-namespace ReplayClip;
+namespace ReplayClip.UI;
 
 internal static class Autostart
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName = "ReplayClip";
+
+    private static string Command => $"\"{RecorderClient.RecorderPath}\" --background";
 
     public static bool IsEnabled
     {
@@ -17,8 +19,14 @@ internal static class Autostart
         set
         {
             using RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (value) key.SetValue(ValueName, $"\"{Environment.ProcessPath}\"");
+            if (value) key.SetValue(ValueName, Command);
             else key.DeleteValue(ValueName, throwOnMissingValue: false);
         }
+    }
+
+    /// <summary>Brings entries up to date that an older version wrote or that point to a previous folder.</summary>
+    public static void Refresh()
+    {
+        if (IsEnabled) IsEnabled = true;
     }
 }
