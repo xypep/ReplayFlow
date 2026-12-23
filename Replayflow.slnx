@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Replayflow.Core/Replayflow.Core.csproj" />
+    <Project Path="src/Replayflow.UI/Replayflow.UI.csproj" />
+    <Project Path="src/Replayflow/Replayflow.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Replayflow.Tests/Replayflow.Tests.csproj" />
+  </Folder>
+</Solution>

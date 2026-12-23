@@ -1,109 +1,205 @@
-# ReplayClip
+> [!NOTE]
+> **Vibe-coded Projekt** – Dieses Projekt wurde größtenteils mit KI-Unterstützung entwickelt. Der Code funktioniert für meinen Anwendungsfall, ist aber nicht professionell geprüft. Nutzung auf eigene Verantwortung.
 
-Leichtgewichtiger Clip-Recorder für Windows 10/11 (wie Medal, nur lokal): nimmt dauerhaft die letzten 30 Minuten auf und speichert per Hotkey einen Clip. Kein Account, kein Upload, kein Internet.
+# Replayflow
 
-![Fenster von ReplayClip](docs/window.png)
+Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauerhaft die letzten 30 Minuten auf und speichert per Hotkey einen Clip, ohne Account, Upload und Internet.
+
+![Version](https://img.shields.io/badge/version-2.2.0-blue)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey)
+
+---
+
+## Preview
+
+<p align="center">
+  <img src="docs/images/preview-1.png" alt="Tab Record mit Aufnahmestatus und Save-Buttons" width="45%">
+  &nbsp;
+  <img src="docs/images/preview-2.png" alt="Tab Stats mit Beispieldaten" width="45%">
+</p>
+<p align="center"><sub>Links der Tab Record, rechts der Tab Stats mit Beispieldaten.</sub></p>
+
+---
+
+## Inhaltsverzeichnis
+
+- [Features](#features)
+- [Voraussetzungen](#voraussetzungen)
+- [Installation](#installation)
+- [Nutzung](#nutzung)
+- [Wichtige Hinweise](#wichtige-hinweise)
+- [Konfiguration](#konfiguration)
+- [Bekannte Probleme](#bekannte-probleme)
+- [Lizenz](#lizenz)
+- [Credits](#credits)
+
+---
+
+## Features
+
+- **Replay-Puffer:** hält die letzten 1 bis 120 Minuten auf der Festplatte bereit, nicht im RAM.
+- **Aufnahme über NVENC:** Aufnehmen und Kodieren passieren auf der NVIDIA-Karte. Ohne NVENC springt die CPU ein.
+- **Drei Hotkeys** mit frei wählbarer Clip-Länge.
+- **System-Audio und Mikrofon** als getrennte Spuren oder gemischt.
+- **Editor:** schneidet den guten Teil aus einem Clip, ohne neu zu kodieren.
+- **Stats:** gespeicherte Clips, Aufnahmezeit, geschriebene Datenmenge und SSD-Abnutzung.
+- **Tray-App:** Das Fenster ist ein eigener Prozess. Geschlossen belegt es keinen RAM, die Aufnahme läuft weiter.
+
+---
+
+## Voraussetzungen
+
+- Windows 10 oder 11
+- NVIDIA-Grafikkarte mit aktuellem Treiber (empfohlen)
+- Zum Bauen: [Git](https://git-scm.com/downloads/win) und das [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- FFmpeg ist optional: Ein installiertes FFmpeg wird benutzt, wenn es alles Nötige kann. Sonst lädt der Build eines herunter (ca. 200 MB, einmalig).
+
+---
 
 ## Installation
 
-Voraussetzungen: [Git](https://git-scm.com/downloads/win), [.NET 10 SDK](https://dotnet.microsoft.com/download) und ein aktueller NVIDIA-Treiber.
+### Option A – Release herunterladen
+
+Es gibt noch kein Release: [RELEASE-LINK]
+
+### Option B – Aus dem Quellcode bauen
 
 ```powershell
-git clone https://github.com/xypep/www.git ReplayClip
-cd ReplayClip
+git clone https://github.com/xypep/www.git Replayflow
+cd Replayflow
 powershell -ExecutionPolicy Bypass -File build.ps1
-.\dist\ReplayClip.exe
+.\dist\Replayflow.exe
 ```
 
-Aktualisieren: ReplayClip über `Exit` im Tray-Menü beenden, dann im selben Ordner:
+Der Build ist erst fertig, wenn am Ende `Done: ...\dist\Replayflow.exe` steht.
+
+**Aktualisieren:** Replayflow über `Exit` im Tray-Menü beenden, dann im selben Ordner:
 
 ```powershell
 git checkout main
 git pull
 powershell -ExecutionPolicy Bypass -File build.ps1
-.\dist\ReplayClip.exe
+.\dist\Replayflow.exe
 ```
 
-- **`build.ps1` ist nicht vorhanden:** Der Ordner ist veraltet oder du bist im falschen. `git pull` holt den aktuellen Stand, `dir` muss danach `build.ps1` zeigen.
+- **Umstieg von ReplayClip:** So hieß die App bis Version 2.1. Alte Version vorher über `Exit` beenden. Replayflow übernimmt beim ersten Start Einstellungen, Stats und Autostart. Vorhandene Clips bleiben im bisherigen Ordner.
+- **Ohne .NET auf dem Ziel-PC:** `build.ps1 -SelfContained` packt die Runtime mit ein.
 - **Verschieben:** immer den ganzen Ordner `dist`, nicht nur die `.exe`.
-- Internet braucht nur dieser Build (NuGet, FFmpeg), nicht die App.
-- `-SelfContained` packt die .NET Runtime mit ein, dann muss auf dem Ziel-PC nichts installiert sein.
+- **`build.ps1` ist nicht vorhanden:** Der Ordner ist veraltet oder du bist im falschen. Nach `git pull` muss `dir` die Datei zeigen.
 
-## Bedienung
+<details>
+<summary>Aufbau des Quellcodes</summary>
 
-`ReplayClip.exe` startet die Aufnahme und öffnet das Fenster:
+```text
+src/Replayflow.Core    Puffer, FFmpeg-Steuerung, Export, Schnitt, Stats (plattformneutral, getestet)
+src/Replayflow         Recorder: Tray, Hotkeys, WASAPI-Audio
+src/Replayflow.UI      Fenster (WPF): Record, Clips, Editor, Stats, Settings
+tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe im PATH)
+```
 
-| Tab | Inhalt |
-|---|---|
-| **Record** | Status, Puffer-Füllstand, Pause, Clip per Klick speichern |
-| **Clips** | alle Clips mit Vorschau: schneiden, abspielen, löschen |
-| **Stats** | gespeicherte Clips, Aufnahmezeit, geschriebene Datenmenge, SSD-Abnutzung |
-| **Settings** | Pufferlänge, Video, Audio, Hotkeys, Ordner, Autostart |
+- FFmpeg greift den Bildschirm per Desktop Duplication ab und schreibt 2-Sekunden-Segmente. Der Ton liegt separat als PCM, beide teilen sich eine monotone Uhr.
+- Beim Hotkey werden die passenden Segmente zusammengefügt. Nur der Ton wird dabei kodiert.
+- Recorder und Fenster sprechen über eine lokale Named Pipe, die nur der eigene Benutzer öffnen kann.
 
-- Fenster schließen beendet die Aufnahme nicht. Sie läuft im Tray weiter (grün = Aufnahme läuft, grau = pausiert oder Fehler).
-- Doppelklick auf das Tray-Icon öffnet das Fenster wieder, `Exit` im Tray-Menü beendet alles.
-- `Pause recording` im Tray-Menü hält die Aufnahme an, zum Beispiel wenn du nicht spielst. Dann wird nichts auf die SSD geschrieben, und der bisherige Puffer lässt sich noch speichern.
-- Das Fenster ist ein eigener Prozess. Beim Zocken schließen, dann belegt es keinen RAM.
+</details>
 
-| Hotkey (Standard) | Speichert |
-|---|---|
-| `Ctrl+Shift+F8` | letzte 30 Sekunden |
-| `Ctrl+Shift+F9` | letzte 5 Minuten |
-| `Ctrl+Shift+F10` | letzte 30 Minuten |
+---
 
-- Clips landen in `Videos\ReplayClip`.
-- Der Ton beim Drücken bestätigt den Hotkey; die Benachrichtigung kommt, wenn die Datei fertig ist.
+## Nutzung
 
-## Clips kürzen
+1. `Replayflow.exe` starten. Die Aufnahme beginnt sofort, und das Fenster öffnet sich.
+2. Im Tab **Record** prüfen, ob bei `Encoder` NVENC steht.
+3. Beim Spielen das Fenster schließen. Die Aufnahme läuft im Tray weiter (grün = nimmt auf, grau = pausiert oder Fehler).
+4. Nach einer guten Szene den Hotkey drücken. Der Ton bestätigt den Druck, die Meldung `Clip saved` kommt, sobald die Datei fertig ist.
+5. Den Clip im Tab **Clips** ansehen, kürzen oder löschen. Die Dateien liegen in `Videos\Replayflow`.
 
-`Edit` im Tab **Clips** oder ein Klick auf die Meldung `Clip saved` öffnet den Editor.
+| Hotkey / Befehl | Funktion |
+|-----------------|----------|
+| `Ctrl+Shift+F8` | speichert die letzten 30 Sekunden |
+| `Ctrl+Shift+F9` | speichert die letzten 5 Minuten |
+| `Ctrl+Shift+F10` | speichert die letzten 30 Minuten |
+| Doppelklick auf das Tray-Icon | öffnet das Fenster |
+| `Pause recording` im Tray-Menü | hält die Aufnahme an, es wird nichts mehr geschrieben |
+| `Exit` im Tray-Menü | beendet alles |
 
-1. Auf die Zeitleiste klicken, um eine Stelle anzusehen (`←`/`→` springt 5 Sekunden, mit `Shift` 1 Minute).
-2. Die grünen Griffe ziehen oder `I` (Start) und `O` (Ende) drücken.
-3. `Save as new clip` behält das Original, `Replace original` löscht den Rest endgültig.
+**Clips kürzen:** `Edit` im Tab **Clips** oder ein Klick auf die Meldung `Clip saved` öffnet den Editor.
 
-- Geschnitten wird ohne Neukodierung, also schnell und verlustfrei. Der Clip beginnt dadurch bis zu 2 Sekunden früher.
-- Mehrere gute Stellen: nacheinander jeweils mit `Save as new clip` speichern.
+| Taste im Editor | Funktion |
+|-----------------|----------|
+| `←` / `→` | 5 Sekunden springen, mit `Shift` 1 Minute |
+| `I` / `O` | Start / Ende setzen (oder die grünen Griffe ziehen) |
 
-## Gut zu wissen
+---
 
-- **Speicherplatz:** Der Puffer liegt auf der Festplatte, nicht im RAM. Bei 20 Mbit/s sind das bis zu ca. 5,2 GB. Er wird beim Beenden gelöscht.
-- **SSD-Abnutzung:** Bei 20 Mbit/s schreibt die App ca. 10 GB pro Stunde, unabhängig von der Pufferlänge. Weniger wird es nur über die Bitrate: Für 720p reichen meist 8 Mbit/s, das halbiert die Menge. Der Tab **Stats** zeigt, wie viel es bisher war; den TBW-Wert der eigenen SSD trägt man unter **Settings** ein.
-- **Stats:** Gezählt wird ab Version 2.1 und nur, was ReplayClip selbst schreibt. Die Daten liegen lokal in `%APPDATA%\ReplayClip\stats.json` (unter 50 KB pro Jahr).
-- **Zwei Tonspuren:** System und Mikrofon sind getrennt. Viele Player und Discord spielen nur die erste Spur ab. Wer Clips direkt teilt, stellt **Tracks** auf `Mixed`.
-- **Clip-Länge:** Ein Clip beginnt am letzten Keyframe und kann daher bis zu 2 Sekunden länger sein. Dafür wird das Video ohne Neukodierung kopiert.
-- **Auflösung:** Der gewählte Wert ist die maximale Bildhöhe. Kleinere Monitore werden nie hochskaliert.
-- **Mikrofon:** `Windows default` folgt dem Standardgerät. Ein fest gewähltes Mikrofon wird nie durch ein anderes ersetzt; ist es abgesteckt, bleibt die Spur stumm.
-- **Encoder prüfen:** Der Tab **Record** zeigt den aktiven Encoder. Steht dort `CPU`, läuft NVENC nicht, meist wegen eines veralteten Treibers.
-- **Fehler melden:** Unerwartete Fehler stehen in `%APPDATA%\ReplayClip\crash.log`.
-- **Nicht aufnehmbar:** Kopiergeschützte Inhalte (Netflix usw.), der Sperrbildschirm und UAC-Dialoge.
+## Wichtige Hinweise
 
-## Anti-Cheat
+> [!WARNING]
+> - `Replace original` im Editor löscht den weggeschnittenen Teil endgültig. `Save as new clip` behält das Original.
+> - Der Puffer wird beim Beenden gelöscht, ebenso beim Ändern der Einstellungen für Video, Pufferlänge, Pufferordner und Audioquellen. Die App warnt vor dem Anwenden.
 
-ReplayClip nimmt den Bildschirm auf, nicht das Spiel. Es gibt keine DLL-Injection, keine Hooks, kein Overlay, keinen Zugriff auf Spielprozesse oder deren Speicher, keinen Treiber und keine Admin-Rechte. Hotkeys laufen über das normale `RegisterHotKey`.
+> [!CAUTION]
+> Aufgenommen wird der **ganze Monitor**, nicht nur das Spiel, dazu standardmäßig System-Audio und Mikrofon. Private Chats, Passwörter und die Stimmen anderer können also in Clips landen. Vor dem Teilen ansehen.
+
+> [!IMPORTANT]
+> - **SSD-Abnutzung:** Bei 20 Mbit/s schreibt die App ca. 10 GB pro Stunde, unabhängig von der Pufferlänge. Weniger wird es über die Bitrate: Für 720p reichen meist 8 Mbit/s, das halbiert die Menge.
+> - **Internet** braucht nur der Build (NuGet und eventuell FFmpeg), nicht die App.
+
+### Anti-Cheat
+
+Replayflow nimmt den Bildschirm auf, nicht das Spiel. Es gibt keine DLL-Injection, kein Overlay, keinen Zugriff auf Spielprozesse oder deren Speicher, keinen Treiber und keine Admin-Rechte. Hotkeys laufen über das normale `RegisterHotKey`.
 
 | Anti-Cheat | Stand (Dezember 2026) |
 |---|---|
 | BattlEye | FAQ: kein Bann für Nicht-Cheat-Programme wie Fraps oder Overlays |
-| VAC / CS2 Trusted Mode | Blockiert fremde Dateien im Spiel; ReplayClip lädt dort keine |
+| VAC / CS2 Trusted Mode | Blockiert fremde Dateien im Spiel; Replayflow lädt dort keine |
 | Vanguard | Geht gegen Speicherzugriffe vor; eine Allowlist gibt es laut Riot nicht |
 | FACEIT | Unterstützt offizielles OBS; zu Desktop-Aufnahme keine Aussage gefunden |
 | EAC, RICOCHET | Keine offizielle Aussage gefunden |
 
-Eine Garantie ist das nicht: Kein Hersteller hat ReplayClip freigegeben, und mit laufenden Anti-Cheats wurde es nicht getestet. Regeln einzelner Turniere können Aufnahmesoftware zusätzlich einschränken.
+Eine Garantie ist das nicht: Kein Hersteller hat Replayflow freigegeben, und mit laufenden Anti-Cheats wurde es nicht getestet. Regeln einzelner Turniere können Aufnahmesoftware zusätzlich einschränken.
 
-## Aufbau
+---
 
-```
-src/ReplayClip.Core    Puffer, FFmpeg-Steuerung, Export, Schnitt (plattformneutral, getestet)
-src/ReplayClip         Recorder: Tray, Hotkeys, WASAPI-Audio
-src/ReplayClip.UI      Fenster (WPF): Record, Clips, Editor, Settings
-tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe im PATH)
-```
+## Konfiguration
 
-- Recorder und Fenster sprechen über eine lokale Named Pipe, die nur der eigene Benutzer öffnen kann.
-- FFmpeg greift den Bildschirm per Desktop Duplication ab und kodiert mit NVENC. Die Frames verlassen die GPU dabei nicht.
-- Das Video landet in 2-Sekunden-Segmenten, der Ton separat als PCM. Beide teilen sich eine monotone Uhr.
-- Beim Hotkey werden die passenden Segmente zusammengefügt; nur der Ton wird kodiert.
+Alles lässt sich im Tab **Settings** ändern. Gespeichert wird in `%APPDATA%\Replayflow\settings.json`.
 
-FFmpeg steht in der hier verwendeten Variante unter der GPL, NAudio unter MIT.
+| Einstellung | Standard | Hinweis |
+|---|---|---|
+| Buffer | 30 min | 1 bis 120 min, bei 20 Mbit/s bis zu ca. 5,2 GB auf der Festplatte |
+| SSD endurance (TBW) | 600 | Wert aus dem Datenblatt der SSD, nur für den Tab **Stats** |
+| Resolution | Native | maximale Bildhöhe, kleinere Monitore werden nie hochskaliert |
+| Frames per second | 60 | 15 bis 240 |
+| Bitrate | 20 Mbit/s | 2 bis 150 Mbit/s |
+| Monitor | 1 | |
+| System audio / Microphone | ON | |
+| Microphone (Gerät) | Windows default | Ein fest gewähltes Gerät wird nie ersetzt. Ist es abgesteckt, bleibt die Spur stumm. |
+| Tracks | Separate | `Mixed` zum direkten Teilen, denn Discord und viele Player spielen nur die erste Spur |
+| Hotkeys | siehe [Nutzung](#nutzung) | Länge je Hotkey 5 bis 7200 Sekunden |
+| Start with Windows | OFF | startet ohne Fenster im Tray |
+
+Weitere Dateien im selben Ordner: `stats.json` (Stats, unter 50 KB pro Jahr) und `crash.log` (unerwartete Fehler).
+
+---
+
+## Bekannte Probleme
+
+- **Clip beginnt bis zu 2 Sekunden früher:** Video wird ohne Neukodierung kopiert und kann nur an einem Keyframe beginnen. Dafür geht es schnell und verlustfrei.
+- **`Encoder` zeigt `CPU`:** NVENC läuft nicht, meist wegen eines veralteten Treibers. Treiber aktualisieren und Replayflow neu starten.
+- **Schwarzes oder fehlendes Bild:** Kopiergeschützte Inhalte (Netflix usw.), der Sperrbildschirm und UAC-Dialoge lassen sich nicht aufnehmen.
+- **Hotkey reagiert nicht:** Er gehört einem anderen Programm. Die Statusleiste zeigt das an; im Tab **Settings** einen anderen wählen.
+
+---
+
+## Lizenz
+
+[LIZENZ] – noch nicht festgelegt.
+
+---
+
+## Credits
+
+- [FFmpeg](https://ffmpeg.org) (GPL, Build von [BtbN](https://github.com/BtbN/FFmpeg-Builds)) – Aufnahme, Kodierung und Schnitt
+- [NAudio](https://github.com/naudio/NAudio) (MIT) – Audioaufnahme über WASAPI
+- [Blur-AutoClicker](https://github.com/Blur009/Blur-AutoClicker) – Inspiration für das Design, kein Code übernommen
+- Entwickelt mit Unterstützung von Claude
