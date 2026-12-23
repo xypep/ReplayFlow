@@ -21,7 +21,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ControlServer _control;
     private readonly SemaphoreSlim _transition = new(1, 1); // Stopping takes a moment; changes must not overlap.
     private readonly System.Windows.Forms.Timer _hotkeyResumeTimer = new() { Interval = 20_000 };
-    private readonly Icon _activeIcon = CreateIcon(Color.FromArgb(25, 194, 51));
+    private readonly Icon _activeIcon = CreateIcon(DarkMenuRenderer.Accent);
     private readonly Icon _idleIcon = CreateIcon(Color.Gray);
     private readonly NotifyIcon _tray;
     private readonly ToolStripMenuItem _statusItem = new("Starting...") { Enabled = false };
@@ -54,6 +54,8 @@ internal sealed class TrayApp : ApplicationContext
             new ToolStripSeparator(),
             new ToolStripMenuItem("Exit", null, async (_, _) => await ExitAsync()),
         ]);
+        DarkMenuRenderer.Apply(menu);
+        DarkMenuRenderer.Apply((ToolStripDropDownMenu)_saveMenu.DropDown);
 
         _tray = new NotifyIcon { Icon = _idleIcon, Text = "ReplayClip", ContextMenuStrip = menu, Visible = true };
         _tray.DoubleClick += (_, _) => Program.OpenWindow();
@@ -321,11 +323,11 @@ internal sealed class TrayApp : ApplicationContext
         using var bitmap = new Bitmap(32, 32);
         using (Graphics graphics = Graphics.FromImage(bitmap))
         using (var brush = new SolidBrush(color))
-        using (var pen = new Pen(Color.White, 3))
+        using (var pen = new Pen(color, 4))
         {
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            graphics.DrawEllipse(pen, 3, 3, 26, 26);
-            graphics.FillEllipse(brush, 8, 8, 16, 16);
+            graphics.DrawEllipse(pen, 3, 3, 25, 25);
+            graphics.FillEllipse(brush, 10, 10, 11, 11);
         }
         return Icon.FromHandle(bitmap.GetHicon()); // Lives as long as the app, so the handle is never leaked repeatedly.
     }

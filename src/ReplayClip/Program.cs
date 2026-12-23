@@ -15,8 +15,7 @@ internal static class Program
         Application.ThreadException += (_, e) =>
         {
             CrashLog.Write(e.Exception);
-            MessageBox.Show($"{e.Exception.Message}\n\nDetails: {CrashLog.FilePath}",
-                "ReplayClip: Unexpected error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            ErrorDialog.Show("Unexpected error", $"{e.Exception.Message}\n\nDetails: {CrashLog.FilePath}");
         };
         AppDomain.CurrentDomain.UnhandledException += (_, e) => CrashLog.Write(e.ExceptionObject);
         ApplicationConfiguration.Initialize();
@@ -29,8 +28,8 @@ internal static class Program
         string ffmpegPath = Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");
         if (!File.Exists(ffmpegPath))
         {
-            MessageBox.Show($"ffmpeg.exe is missing. Expected at:\n{ffmpegPath}\n\nRun build.ps1 to create a complete build.",
-                "ReplayClip", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            ErrorDialog.Show("ffmpeg.exe is missing",
+                $"Expected at:\n{ffmpegPath}\n\nRun build.ps1 to create a complete build.");
             return;
         }
 
@@ -51,8 +50,7 @@ internal static class Program
         }
         catch (System.ComponentModel.Win32Exception e)
         {
-            MessageBox.Show($"The window could not be opened:\n{path}\n\n{e.Message}",
-                "ReplayClip", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            ErrorDialog.Show("The window could not be opened", $"{path}\n\n{e.Message}");
         }
     }
 }

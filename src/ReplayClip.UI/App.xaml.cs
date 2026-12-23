@@ -16,9 +16,16 @@ public partial class App : Application
         DispatcherUnhandledException += (_, error) =>
         {
             CrashLog.Write(error.Exception);
-            MessageBox.Show($"{error.Exception.Message}\n\nDetails: {CrashLog.FilePath}", "ReplayClip: Unexpected error",
-                MessageBoxButton.OK, MessageBoxImage.Error);
             error.Handled = true;
+            string text = $"{error.Exception.Message}\n\nDetails: {CrashLog.FilePath}";
+            if (MainWindow is MainWindow { IsLoaded: true } window)
+            {
+                _ = window.ShowErrorAsync("Unexpected error", text);
+                return;
+            }
+            // Without a window there is nothing to draw on, and nothing left to run for.
+            MessageBox.Show(text, "ReplayClip: Unexpected error", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown();
         };
 
         string? clip = e.Args.FirstOrDefault(File.Exists);

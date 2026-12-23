@@ -14,4 +14,15 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool UnregisterHotKey(nint window, int id);
+
+    /// <summary>Windows 11 rounds menus and borderless windows only on request. Windows 10 ignores this.</summary>
+    public static void RoundCorners(nint window)
+    {
+        const int cornerPreference = 33;
+        int round = 2;
+        _ = DwmSetWindowAttribute(window, cornerPreference, in round, sizeof(int));
+    }
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmSetWindowAttribute(nint window, int attribute, in int value, int size);
 }
