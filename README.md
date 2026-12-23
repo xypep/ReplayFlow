@@ -48,6 +48,7 @@ Die App läuft als Icon im Tray: rot = Aufnahme läuft, grau = pausiert oder Feh
 - **Auflösung:** Der gewählte Wert ist die maximale Bildhöhe. Kleinere Monitore werden nie hochskaliert.
 - **Mikrofon:** `Windows default` folgt dem Standardgerät. Ein fest gewähltes Mikrofon wird nie durch ein anderes ersetzt; ist es abgesteckt, bleibt die Spur stumm.
 - **Encoder prüfen:** Das Tray-Menü zeigt den aktiven Encoder. Steht dort `CPU`, läuft NVENC nicht, meist wegen eines veralteten Treibers.
+- **Fehler melden:** Unerwartete Fehler stehen in `%APPDATA%\ReplayClip\crash.log`.
 - **Nicht aufnehmbar:** Kopiergeschützte Inhalte (Netflix usw.), der Sperrbildschirm und UAC-Dialoge.
 
 ## Anti-Cheat
