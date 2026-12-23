@@ -11,6 +11,10 @@ public sealed class UpdaterTests : IDisposable
 {
     private static readonly Version Current = new(2, 6, 0);
 
+    /// <summary>Stands in for the program in a package. Has the version of this build.</summary>
+    private static readonly string Program = typeof(Updater).Assembly.Location;
+    private static readonly Version Packed = new(typeof(Updater).Assembly.GetName().Version!.ToString(3));
+
     private readonly TempFolder _folder = new();
     private readonly HttpListener _server = new();
     private readonly Dictionary<string, byte[]> _pages = [];
@@ -51,13 +55,13 @@ public sealed class UpdaterTests : IDisposable
     [Fact]
     public async Task NewerRelease_IsFoundDownloadedAndUnpacked()
     {
-        Publish("v2.10.0", CreateZip(("Replayflow.exe", "new"), ("sub/file.txt", "text")));
+        Publish($"v{Packed}", CreateZip(("Replayflow.exe", "new"), ("sub/file.txt", "text")));
         using var updater = new Updater(Source);
 
-        UpdateInfo update = (await updater.FindAsync(Current))!;
+        UpdateInfo update = (await updater.FindAsync(new Version(1, 0, 0)))!;
         await updater.DownloadAsync(update, _folder.File("update"));
 
-        Assert.Equal((new Version(2, 10, 0), "What is new"), (update.Version, update.Notes));
+        Assert.Equal((Packed, "What is new"), (update.Version, update.Notes));
         Assert.Equal("new", File.ReadAllText(_folder.File("update/Replayflow.exe")));
         Assert.Equal("text", File.ReadAllText(_folder.File("update/sub/file.txt")));
         Assert.False(File.Exists(_folder.File("update.zip")));
@@ -72,6 +76,27 @@ public sealed class UpdaterTests : IDisposable
         using var updater = new Updater(Source);
 
         Assert.Null(await updater.FindAsync(Current));
+    }
+
+    [Fact]
+    public async Task TenthRelease_IsNewerThanTheNinth()
+    {
+        Publish("v2.10.0", []);
+        using var updater = new Updater(Source);
+
+        Assert.Equal(new Version(2, 10, 0), (await updater.FindAsync(new Version(2, 9, 0)))?.Version);
+    }
+
+    [Fact]
+    public async Task TagThatDoesNotMatchTheProgram_IsRejected()
+    {
+        Publish("v99.0.0", CreateZip());
+        using var updater = new Updater(Source);
+        UpdateInfo update = (await updater.FindAsync(Current))!;
+
+        var error = await Assert.ThrowsAsync<UpdateException>(() => updater.DownloadAsync(update, _folder.File("update")));
+
+        Assert.Contains($"called 99.0.0, but contains version {Packed}", error.Message);
     }
 
     [Fact]
@@ -159,11 +184,14 @@ public sealed class UpdaterTests : IDisposable
     {
         using var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+        {
+            zip.CreateEntryFromFile(Program, "Replayflow.dll");
             foreach ((string name, string text) in files)
             {
                 using var writer = new StreamWriter(zip.CreateEntry(name).Open());
                 writer.Write(text);
             }
+        }
         return stream.ToArray();
     }
 

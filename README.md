@@ -1,11 +1,11 @@
 > [!NOTE]
-> **Vibe-coded Projekt** – Dieses Projekt wurde größtenteils mit KI-Unterstützung entwickelt. Der Code funktioniert für meinen Anwendungsfall, ist aber nicht professionell geprüft. Nutzung auf eigene Verantwortung.
+> **Vibe-coded project** – Most of this project was developed with the help of AI. The code works for my use case, but it has not been reviewed professionally. Use it at your own risk.
 
 # Replayflow
 
-Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauerhaft die letzten 30 Minuten auf und speichert per Hotkey einen Clip, ohne Account, Upload und Internet.
+Lightweight clip recorder for Windows (like Medal, but local): it always keeps the last 30 minutes and saves a clip when you press a hotkey, without an account, uploads or internet.
 
-![Version](https://img.shields.io/badge/version-2.6.0-blue)
+![Version](https://img.shields.io/github/v/release/xypep/ReplayFlow?label=version)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey)
 
 ---
@@ -13,66 +13,67 @@ Leichtgewichtiger Clip-Recorder für Windows (wie Medal, nur lokal): nimmt dauer
 ## Preview
 
 <p align="center">
-  <img src="docs/images/preview-1.png" alt="Tab Record mit Aufnahmestatus und Save-Buttons" width="45%">
+  <img src="docs/images/preview-1.png" alt="Record tab with the recording status and the save buttons" width="45%">
   &nbsp;
-  <img src="docs/images/preview-2.png" alt="Tab Stats mit Beispieldaten" width="45%">
+  <img src="docs/images/preview-2.png" alt="Stats tab with sample data" width="45%">
 </p>
-<p align="center"><sub>Links der Tab Record, rechts der Tab Stats mit Beispieldaten.</sub></p>
+<p align="center"><sub>Left: the Record tab. Right: the Stats tab with sample data.</sub></p>
 
 ---
 
-## Inhaltsverzeichnis
+## Table of contents
 
 - [Features](#features)
-- [Voraussetzungen](#voraussetzungen)
+- [Requirements](#requirements)
 - [Installation](#installation)
-- [Nutzung](#nutzung)
-- [Wichtige Hinweise](#wichtige-hinweise)
-- [Konfiguration](#konfiguration)
-- [Bekannte Probleme](#bekannte-probleme)
-- [Lizenz](#lizenz)
+- [Usage](#usage)
+- [Important notes](#important-notes)
+- [Configuration](#configuration)
+- [Known issues](#known-issues)
+- [License](#license)
 - [Credits](#credits)
 
 ---
 
 ## Features
 
-- **Replay-Puffer:** hält die letzten 1 bis 120 Minuten auf der Festplatte bereit, nicht im RAM.
-- **Aufnahme über NVENC:** Aufnehmen und Kodieren passieren auf der NVIDIA-Karte. Ohne NVENC springt die CPU ein.
-- **Drei Hotkeys** mit frei wählbarer Clip-Länge.
-- **System-Audio und Mikrofon** als getrennte Spuren oder gemischt.
-- **Editor:** schneidet den guten Teil aus einem Clip, ohne neu zu kodieren.
-- **Stats:** gespeicherte Clips, Aufnahmezeit, geschriebene Datenmenge und Abnutzung pro SSD.
-- **Tray-App:** Das Fenster ist ein eigener Prozess. Geschlossen belegt es keinen RAM, die Aufnahme läuft weiter.
+- **Replay buffer:** keeps the last 1 to 120 minutes, on the disk or in RAM.
+- **Recording with NVENC:** the NVIDIA card captures and encodes. Without NVENC, the CPU takes over.
+- **Three hotkeys**, each with its own clip length.
+- **System audio and microphone** as separate tracks or mixed.
+- **Editor:** cuts the good part out of a clip without encoding it again.
+- **Stats:** saved clips, recording time, amount of data written and wear per SSD.
+- **Tray app:** the window is a process of its own. Once closed it takes up no RAM, and recording continues.
+- **Updates on request:** Replayflow only looks for a new version when you click the button.
 
 ---
 
-## Voraussetzungen
+## Requirements
 
-- Windows 10 oder 11
-- NVIDIA-Grafikkarte mit aktuellem Treiber (empfohlen)
-- Zum Bauen: [Git](https://git-scm.com/downloads/win) und das [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- FFmpeg ist optional: Ein installiertes FFmpeg wird benutzt, wenn es alles Nötige kann. Sonst lädt der Build eines herunter (ca. 200 MB, einmalig).
+- Windows 10 or 11
+- NVIDIA graphics card with a current driver (recommended)
+- For building: [Git](https://git-scm.com/downloads/win) and the [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- FFmpeg is optional: an installed FFmpeg is used if it can do everything that is needed. Otherwise the build downloads one (about 200 MB, once).
 
 ---
 
 ## Installation
 
-1. Projekt holen:
+1. Get the project:
 
    ```powershell
    git clone https://github.com/xypep/ReplayFlow.git
    ```
 
-2. Im Ordner `ReplayFlow` die Datei **`Start Replayflow.cmd`** doppelklicken. Beim ersten Mal baut sie die App, danach startet sie sie nur noch.
+2. Double-click **`Start Replayflow.cmd`** in the folder `ReplayFlow`. The first time it builds the app, after that it only starts it.
 
-Das fertige Programm liegt in `dist`. Alles unter `src` ist Quellcode, dort gibt es nichts zu starten.
+The finished program is in `dist`. Everything in `src` is source code, there is nothing to start in there.
 
-### Aktualisieren
+### Updating
 
-**In der App:** **Settings → Updates → `Check for updates`**. Gibt es ein neueres Release, fragt Replayflow nach, lädt es und startet neu. Ist der Server nicht erreichbar, passiert nichts weiter.
+**In the app:** **Settings → Updates → `Check for updates`**. If there is a newer release, Replayflow asks, downloads it and restarts. If the server cannot be reached, you only get a message.
 
-**Aus dem Quellcode:** Replayflow über `Exit` im Tray-Menü beenden, dann im selben Ordner:
+**From source:** quit Replayflow with `Exit` in the tray menu, then run this in the same folder:
 
 ```powershell
 git checkout main
@@ -80,150 +81,153 @@ git pull
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-- **Umstieg von ReplayClip:** So hieß die App bis Version 2.1. Alte Version vorher über `Exit` beenden. Replayflow übernimmt beim ersten Start Einstellungen, Stats und Autostart. Vorhandene Clips bleiben im bisherigen Ordner.
-- **Ohne .NET auf dem Ziel-PC:** `build.ps1 -SelfContained` packt die Runtime mit ein.
-- **Verschieben:** immer den ganzen Ordner `dist`, nicht nur die `.exe`.
-- **`build.ps1` ist nicht vorhanden:** Der Ordner ist veraltet oder du bist im falschen. Nach `git pull` muss `dir` die Datei zeigen.
+- **Coming from ReplayClip:** that was the name up to version 2.1. Quit the old version with `Exit` first. On its first start, Replayflow takes over settings, stats and autostart. Existing clips stay in their folder.
+- **No .NET on the target PC:** `build.ps1 -SelfContained` includes the runtime.
+- **Moving the app:** always move the whole `dist` folder, not just the `.exe`.
+- **`build.ps1` does not exist:** the folder is outdated, or you are in the wrong one. After `git pull`, `dir` has to list the file.
 
 <details>
-<summary>Ein Release veröffentlichen</summary>
+<summary>Publishing a release</summary>
 
-**GitHub:** `Version` in `Directory.Build.props` erhöhen und nach `main` mergen. Der Workflow `Release` testet, baut und veröffentlicht dann von selbst.
+The version is set in one place only: `Version` in `Directory.Build.props`. The app shows it, and the release is named after it.
 
-**Forgejo oder von Hand:**
+**GitHub:** raise `Version` and merge into `main`. The workflow `Release` then tests, builds and publishes on its own.
 
-1. `Version` erhöhen und das Paket bauen:
+**Forgejo or by hand:**
+
+1. Raise `Version` and build the package:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File build.ps1 -Package
    ```
 
-2. Ein Release mit dem Tag `v` + Version anlegen, z. B. `v2.6.0`.
-3. `Replayflow.zip` und `Replayflow.zip.sha256` aus dem Ordner `release` anhängen. Der Beschreibungstext erscheint in der App.
+2. Create a release with the tag `v` + version, e.g. `v2.6.1`. If the tag does not match the version that was built, the app refuses the update.
+3. Attach `Replayflow.zip` and `Replayflow.zip.sha256` from the folder `release`. The app shows the description of the release.
 
-Das Repository muss ohne Anmeldung lesbar sein. Das Paket enthält kein FFmpeg und ist deshalb nur für Updates gedacht.
+The repository has to be readable without signing in. The package does not contain FFmpeg, so it is only meant for updates.
 
 </details>
 
 <details>
-<summary>Aufbau des Quellcodes</summary>
+<summary>Structure of the source code</summary>
 
 ```text
-src/Replayflow.Core    Puffer, FFmpeg-Steuerung, Export, Schnitt, Stats (plattformneutral, getestet)
-src/Replayflow         Recorder: Tray, Hotkeys, WASAPI-Audio
-src/Replayflow.UI      Fenster (WPF): Record, Clips, Editor, Stats, Settings
-tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe im PATH)
+src/Replayflow.Core    buffer, control of FFmpeg, export, cutting, stats (platform-neutral, tested)
+src/Replayflow         recorder: tray, hotkeys, WASAPI audio
+src/Replayflow.UI      window (WPF): Record, Clips, Editor, Stats, Settings
+tests/                 unit and end-to-end tests (need ffmpeg and ffprobe in the PATH)
 ```
 
-- FFmpeg greift den Bildschirm per Desktop Duplication ab und schreibt 2-Sekunden-Segmente, als Dateien oder direkt in den RAM. Der Ton liegt separat als PCM, beide teilen sich eine monotone Uhr.
-- Beim Hotkey werden die passenden Segmente zusammengefügt. Nur der Ton wird dabei kodiert.
-- Recorder und Fenster sprechen über eine lokale Named Pipe, die nur der eigene Benutzer öffnen kann.
+- FFmpeg captures the screen with Desktop Duplication and writes segments of 2 seconds, as files or straight into RAM. Audio is kept separately as PCM, and both share a monotonic clock.
+- A hotkey joins the matching segments. Only the audio is encoded in the process.
+- Recorder and window talk over a local named pipe that only your own user can open.
 
 </details>
 
 ---
 
-## Nutzung
+## Usage
 
-1. `Start Replayflow.cmd` doppelklicken. Die Aufnahme beginnt sofort, und das Fenster öffnet sich.
-2. Im Tab **Record** prüfen, ob bei `Encoder` NVENC steht.
-3. Beim Spielen das Fenster schließen. Die Aufnahme läuft im Tray weiter (grün = nimmt auf, grau = pausiert oder Fehler).
-4. Nach einer guten Szene den Hotkey drücken. Ein kurzer Ton bestätigt den Druck, die Meldung `Clip saved` kommt, sobald die Datei fertig ist.
-5. Den Clip im Tab **Clips** ansehen, umbenennen, kürzen oder löschen. Die Dateien liegen in `Videos\Replayflow`.
+1. Double-click `Start Replayflow.cmd`. Recording starts right away, and the window opens.
+2. Check in the **Record** tab that `Encoder` says NVENC.
+3. Close the window while you play. Recording continues in the tray (green = recording, grey = paused or an error).
+4. Press the hotkey after a good scene. A short sound confirms it, and the message `Clip saved` appears once the file is ready.
+5. Watch, rename, trim or delete the clip in the **Clips** tab. The files are in `Videos\Replayflow`.
 
-| Hotkey / Befehl | Funktion |
-|-----------------|----------|
-| `Ctrl+Shift+F8` | speichert die letzten 30 Sekunden |
-| `Ctrl+Shift+F9` | speichert die letzten 5 Minuten |
-| `Ctrl+Shift+F10` | speichert die letzten 30 Minuten |
-| Doppelklick auf das Tray-Icon | öffnet das Fenster |
-| `Pause recording` im Tray-Menü | hält die Aufnahme an, es wird nichts mehr geschrieben |
-| `Exit` im Tray-Menü | beendet alles |
+| Hotkey / command | What it does |
+|------------------|--------------|
+| `Ctrl+Shift+F8` | saves the last 30 seconds |
+| `Ctrl+Shift+F9` | saves the last 5 minutes |
+| `Ctrl+Shift+F10` | saves the last 30 minutes |
+| Double-click on the tray icon | opens the window |
+| `Pause recording` in the tray menu | pauses recording, nothing is written any more |
+| `Exit` in the tray menu | quits everything |
 
-**Clips kürzen:** `Edit` im Tab **Clips** oder ein Klick auf die Meldung `Clip saved` öffnet den Editor.
+**Trimming clips:** `Edit` in the **Clips** tab or a click on the message `Clip saved` opens the editor.
 
-| Taste im Editor | Funktion |
-|-----------------|----------|
-| `←` / `→` | 5 Sekunden springen, mit `Shift` 1 Minute |
-| `I` / `O` | Start / Ende setzen (oder die grünen Griffe ziehen) |
+| Key in the editor | What it does |
+|-------------------|--------------|
+| `←` / `→` | jump 5 seconds, with `Shift` 1 minute |
+| `I` / `O` | set start / end (or drag the green handles) |
 
 ---
 
-## Wichtige Hinweise
+## Important notes
 
 > [!WARNING]
-> - `Replace original` im Editor löscht den weggeschnittenen Teil endgültig. `Save as new clip` behält das Original.
-> - Der Puffer wird beim Beenden gelöscht, ebenso beim Ändern der Einstellungen für Video, Pufferlänge, Pufferordner und Audioquellen. Die App warnt vor dem Anwenden.
+> - `Replace original` in the editor deletes the part you cut off for good. `Save as new clip` keeps the original.
+> - The buffer is deleted when you quit, and when you change the settings for video, buffer length, buffer folder or audio sources. The app warns you before it applies them.
 
 > [!CAUTION]
-> Aufgenommen wird der **ganze Monitor**, nicht nur das Spiel, dazu standardmäßig System-Audio und Mikrofon. Private Chats, Passwörter und die Stimmen anderer können also in Clips landen. Vor dem Teilen ansehen.
+> Replayflow records the **whole monitor**, not just the game, and by default also system audio and microphone. Private chats, passwords and other people's voices can therefore end up in clips. Watch a clip before you share it.
 
 > [!IMPORTANT]
-> - **SSD-Abnutzung:** Bei 20 Mbit/s schreibt die App bis zu ca. 10 GB pro Stunde, unabhängig von der Pufferlänge. Mit `Keep it in: RAM` ist es fast nichts. Sonst hilft eine niedrigere Bitrate: Für 720p reichen meist 8 Mbit/s, das halbiert die Menge.
-> - **Internet** nutzt die App nur, wenn du auf `Check for updates` klickst. Sonst braucht es nur der Build (NuGet und eventuell FFmpeg).
+> - **SSD wear:** at 20 Mbit/s the app writes up to about 10 GB per hour, no matter how long the buffer is. With `Keep it in: RAM` it is next to nothing. Otherwise a lower bitrate helps: 8 Mbit/s is usually enough for 720p and more than halves the amount.
+> - **Internet** is only used when you click `Check for updates`. Apart from that, only the build needs it (NuGet and possibly FFmpeg).
 
-### Anti-Cheat
+### Anti-cheat
 
-Replayflow nimmt den Bildschirm auf, nicht das Spiel. Es gibt keine DLL-Injection, kein Overlay, keinen Zugriff auf Spielprozesse oder deren Speicher, keinen Treiber und keine Admin-Rechte. Hotkeys laufen über das normale `RegisterHotKey`.
+Replayflow records the screen, not the game. There is no DLL injection, no overlay, no access to game processes or their memory, no driver, and it needs no admin rights. Hotkeys use the regular `RegisterHotKey`.
 
-| Anti-Cheat | Stand (Dezember 2026) |
+| Anti-cheat | As of December 2026 |
 |---|---|
-| BattlEye | FAQ: kein Bann für Nicht-Cheat-Programme wie Fraps oder Overlays |
-| VAC / CS2 Trusted Mode | Blockiert fremde Dateien im Spiel; Replayflow lädt dort keine |
-| Vanguard | Geht gegen Speicherzugriffe vor; eine Allowlist gibt es laut Riot nicht |
-| FACEIT | Unterstützt offizielles OBS; zu Desktop-Aufnahme keine Aussage gefunden |
-| EAC, RICOCHET | Keine offizielle Aussage gefunden |
+| BattlEye | FAQ: no bans for non-cheat programs such as Fraps or overlays |
+| VAC / CS2 Trusted Mode | Blocks foreign files inside the game; Replayflow loads none there |
+| Vanguard | Acts against memory access; according to Riot there is no allowlist |
+| FACEIT | Supports the official OBS; no statement found about desktop capture |
+| EAC, RICOCHET | No official statement found |
 
-Eine Garantie ist das nicht: Kein Hersteller hat Replayflow freigegeben, und mit laufenden Anti-Cheats wurde es nicht getestet. Regeln einzelner Turniere können Aufnahmesoftware zusätzlich einschränken.
+This is not a guarantee: no vendor has approved Replayflow, and it has not been tested with anti-cheats running. The rules of individual tournaments can restrict recording software further.
 
 ---
 
-## Konfiguration
+## Configuration
 
-Alles lässt sich im Tab **Settings** ändern. Gespeichert wird in `%APPDATA%\Replayflow\settings.json`.
+Everything can be changed in the **Settings** tab. It is saved in `%APPDATA%\Replayflow\settings.json`.
 
-| Einstellung | Standard | Hinweis |
+| Setting | Default | Note |
 |---|---|---|
-| Buffer | 30 min | 1 bis 120 min, bei 20 Mbit/s bis zu ca. 5,2 GB |
-| Keep it in | Disk | `RAM` schont die SSD: Geschrieben werden nur gespeicherte Clips. Der Buffer belegt dann entsprechend viel RAM und gibt bei Knappheit seine ältesten Minuten ab. |
-| SSDs: Endurance (TBW) | 100 | Pro SSD, Wert aus dem Datenblatt. Der Standard ist absichtlich vorsichtig. Nur für den Tab **Stats** |
-| SSDs: Already written (TB) | 0 | Pro SSD, z. B. `Total Host Writes` aus CrystalDiskInfo. Erst damit zeigt **Stats**, wie viele Jahre noch bleiben. |
-| Resolution | Native | maximale Bildhöhe, kleinere Monitore werden nie hochskaliert |
-| Frames per second | 60 | 15 bis 240 |
-| Bitrate limit | 20 Mbit/s | 2 bis 150 Mbit/s |
-| Save space in calm scenes | ON | Gleichbleibende Qualität, ruhige Szenen brauchen weniger Platz. `OFF`: Die Bitrate ist der Durchschnitt. |
+| Buffer | 30 min | 1 to 120 min, up to about 5.2 GB at 20 Mbit/s |
+| Keep it in | Disk | `RAM` spares the SSD: only saved clips are written. The buffer then takes up that much RAM, and gives up its oldest minutes if memory gets short. |
+| SSDs: Endurance (TBW) | 100 | Per SSD, from its data sheet. The default is cautious on purpose. Only used in the **Stats** tab |
+| SSDs: Already written (TB) | 0 | Per SSD, e.g. `Total Host Writes` from CrystalDiskInfo. Only with this can **Stats** show how many years are left. |
+| Resolution | Native | maximum height of the picture, smaller monitors are never scaled up |
+| Frames per second | 60 | 15 to 240 |
+| Bitrate limit | 20 Mbit/s | 2 to 150 Mbit/s |
+| Save space in calm scenes | ON | Constant quality, calm scenes take less space. `OFF`: the bitrate is the average. |
 | Monitor | 1 | |
 | System audio / Microphone | ON | |
-| Microphone (Gerät) | Windows default | Ein fest gewähltes Gerät wird nie ersetzt. Ist es abgesteckt, bleibt die Spur stumm. |
-| Tracks | Separate | `Mixed` zum direkten Teilen, denn Discord und viele Player spielen nur die erste Spur |
-| Hotkeys | siehe [Nutzung](#nutzung) | Länge je Hotkey 5 bis 7200 Sekunden |
-| Sound | Soft | Ton beim Speichern: `Off`, `Soft` (leise, eigener Ton) oder `Windows sound` |
-| Message after saving | ON | Meldung `Clip saved`. Fehler werden immer gezeigt. |
-| Updates: Source | GitHub | Adresse des Repositorys auf GitHub oder einem Forgejo-Server, z. B. `https://server/owner/repository` |
-| Start with Windows | OFF | startet ohne Fenster im Tray |
+| Microphone (device) | Windows default | A device you picked is never replaced. If it is unplugged, the track stays silent. |
+| Tracks | Separate | `Mixed` for sharing directly, because Discord and many players only play the first track |
+| Hotkeys | see [Usage](#usage) | 5 to 7200 seconds per hotkey |
+| Sound | Soft | Sound when saving: `Off`, `Soft` (quiet, its own sound) or `Windows sound` |
+| Message after saving | ON | The message `Clip saved`. Errors are always shown. |
+| Updates: Source | GitHub | Address of the repository on GitHub or a Forgejo server, e.g. `https://server/owner/repository` |
+| Start with Windows | OFF | starts in the tray without a window |
 
-Weitere Dateien im selben Ordner: `stats.json` (Stats, unter 70 KB pro Jahr) und `crash.log` (unerwartete Fehler).
-
----
-
-## Bekannte Probleme
-
-- **Clip beginnt bis zu 2 Sekunden früher:** Video wird ohne Neukodierung kopiert und kann nur an einem Keyframe beginnen. Dafür geht es schnell und verlustfrei.
-- **`Encoder` zeigt `CPU`:** NVENC läuft nicht, meist wegen eines veralteten Treibers. Treiber aktualisieren und Replayflow neu starten.
-- **Schwarzes oder fehlendes Bild:** Kopiergeschützte Inhalte (Netflix usw.), der Sperrbildschirm und UAC-Dialoge lassen sich nicht aufnehmen.
-- **Hotkey reagiert nicht:** Er gehört einem anderen Programm. Die Statusleiste zeigt das an; im Tab **Settings** einen anderen wählen.
+Other files in the same folder: `stats.json` (stats, less than 70 KB per year) and `crash.log` (unexpected errors).
 
 ---
 
-## Lizenz
+## Known issues
 
-[LIZENZ] – noch nicht festgelegt.
+- **A clip starts up to 2 seconds early:** the video is copied without encoding it again, and can only start at a keyframe. In return it is fast and lossless.
+- **`Encoder` says `CPU`:** NVENC does not work, usually because of an outdated driver. Update the driver and restart Replayflow.
+- **Black or missing picture:** copy-protected content (Netflix etc.), the lock screen and UAC prompts cannot be recorded.
+- **A hotkey does not respond:** it belongs to another program. The status bar tells you; pick another one in the **Settings** tab.
+- **`Replayflow is still running` when building:** closing the window is not enough. Choose `Exit` in the tray menu.
+
+---
+
+## License
+
+[LICENSE] – not decided yet.
 
 ---
 
 ## Credits
 
-- [FFmpeg](https://ffmpeg.org) (GPL, Build von [BtbN](https://github.com/BtbN/FFmpeg-Builds)) – Aufnahme, Kodierung und Schnitt
-- [NAudio](https://github.com/naudio/NAudio) (MIT) – Audioaufnahme über WASAPI
-- [Blur-AutoClicker](https://github.com/Blur009/Blur-AutoClicker) – Inspiration für das Design, kein Code übernommen
-- Entwickelt mit Unterstützung von Claude
+- [FFmpeg](https://ffmpeg.org) (GPL, build by [BtbN](https://github.com/BtbN/FFmpeg-Builds)) – capture, encoding and cutting
+- [NAudio](https://github.com/naudio/NAudio) (MIT) – audio capture over WASAPI
+- [Blur-AutoClicker](https://github.com/Blur009/Blur-AutoClicker) – inspiration for the design, no code used
+- Developed with the help of Claude
