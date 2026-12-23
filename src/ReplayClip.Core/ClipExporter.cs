@@ -84,7 +84,8 @@ public sealed class ClipExporter(string ffmpegPath, string tempFolder, Action<Pr
 
         args.AddRange(["-c:v", "copy"]);
         if (isHevc) args.AddRange(["-tag:v", "hvc1"]); // Needed by most non-FFmpeg players.
-        if (tracks.Count > 0) args.AddRange(["-c:a", "aac", "-b:a", "192k"]);
+        // Audio encoding dominates the export time; the fast coder halves it.
+        if (tracks.Count > 0) args.AddRange(["-c:a", "aac", "-aac_coder", "fast", "-b:a", "192k"]);
         if (duration <= FastStartLimit) args.AddRange(["-movflags", "+faststart"]);
         args.AddRange(["-t", duration.TotalSeconds.ToString("F6", CultureInfo.InvariantCulture), "-f", "mp4", outputPath]);
         return args;

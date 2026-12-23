@@ -36,6 +36,20 @@ Die App läuft als Icon im Tray: rot = Aufnahme läuft, grau = pausiert oder Feh
 - **Encoder prüfen:** Das Tray-Menü zeigt den aktiven Encoder. Steht dort `CPU`, läuft NVENC nicht, meist wegen eines veralteten Treibers.
 - **Nicht aufnehmbar:** Kopiergeschützte Inhalte (Netflix usw.), der Sperrbildschirm und UAC-Dialoge.
 
+## Anti-Cheat
+
+ReplayClip nimmt den Bildschirm auf, nicht das Spiel. Es gibt keine DLL-Injection, keine Hooks, kein Overlay, keinen Zugriff auf Spielprozesse oder deren Speicher, keinen Treiber und keine Admin-Rechte. Hotkeys laufen über das normale `RegisterHotKey`.
+
+| Anti-Cheat | Stand (Dezember 2026) |
+|---|---|
+| BattlEye | FAQ: kein Bann für Nicht-Cheat-Programme wie Fraps oder Overlays |
+| VAC / CS2 Trusted Mode | Blockiert fremde Dateien im Spiel; ReplayClip lädt dort keine |
+| Vanguard | Geht gegen Speicherzugriffe vor; eine Allowlist gibt es laut Riot nicht |
+| FACEIT | Unterstützt offizielles OBS; zu Desktop-Aufnahme keine Aussage gefunden |
+| EAC, RICOCHET | Keine offizielle Aussage gefunden |
+
+Eine Garantie ist das nicht: Kein Hersteller hat ReplayClip freigegeben, und mit laufenden Anti-Cheats wurde es nicht getestet. Regeln einzelner Turniere können Aufnahmesoftware zusätzlich einschränken.
+
 ## Aufbau
 
 ```
