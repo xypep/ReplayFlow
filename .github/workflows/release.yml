@@ -1,7 +1,9 @@
-# Publishes a release as soon as a new version reaches main. The updater of the app looks for these.
+# Tests every pull request, and publishes a release as soon as a new version reaches main. The updater of the
+# app looks for these.
 name: Release
 
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -9,44 +11,50 @@ on:
 permissions:
   contents: write # Creating a release
 
-concurrency: release
+# A newer push replaces a run that is still busy or stuck.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'release' }}
+  cancel-in-progress: true
 
 jobs:
   release:
     runs-on: ubuntu-latest # The Windows app can be built here as well, and it starts faster.
+    timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Look for a new version
-        id: version
-        run: |
-          version=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          if gh release view "v$version" > /dev/null 2>&1; then
-            echo "v$version is already published."
-          else
-            echo "new=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/setup-dotnet@v4
-        if: steps.version.outputs.new
         with:
           dotnet-version: 10.0.x
 
+      - name: Install FFmpeg
+        timeout-minutes: 5
+        run: sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg
+
+      - name: Build tests
+        timeout-minutes: 5
+        run: dotnet build tests/Replayflow.Tests
+
       # Without the recording tests, which depend on the timing of a machine that is not shared.
       - name: Test
-        if: steps.version.outputs.new
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          dotnet test tests/Replayflow.Tests --filter "FullyQualifiedName!~ReplayBufferTests"
+        timeout-minutes: 5
+        run: >
+          dotnet test tests/Replayflow.Tests --no-build --blame-hang-timeout 60s --logger "console;verbosity=normal"
+          --filter "FullyQualifiedName!~ReplayBufferTests"
 
       - name: Build
-        if: steps.version.outputs.new
+        timeout-minutes: 5
         shell: pwsh
         run: ./build.ps1 -Package
 
-      - name: Publish
-        if: steps.version.outputs.new
-        run: gh release create "${{ steps.version.outputs.tag }}" release/Replayflow.zip release/Replayflow.zip.sha256 --target "$GITHUB_SHA" --generate-notes
+      - name: Publish a new version
+        if: github.ref == 'refs/heads/main'
+        run: |
+          tag="v$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "$tag is already published."
+          else
+            gh release create "$tag" release/Replayflow.zip release/Replayflow.zip.sha256 --target "$GITHUB_SHA" --generate-notes
+          fi

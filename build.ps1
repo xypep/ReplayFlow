@@ -105,6 +105,11 @@ if ($Package) {
     return
 }
 
+# Windows locks the files of a running program, which would end in dozens of error messages.
+if (Get-Process 'Replayflow*' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dist, 'OrdinalIgnoreCase') }) {
+    throw 'Replayflow is still running. Right-click its icon next to the clock, choose Exit and run the script again.'
+}
+
 if (-not (Test-Path $ffmpeg)) {
     New-Item -ItemType Directory -Force $tools | Out-Null
     if (-not (Copy-InstalledFfmpeg)) { Install-Ffmpeg }
