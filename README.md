@@ -24,6 +24,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 |---|---|
 | **Record** | Status, Puffer-Füllstand, Pause, Clip per Klick speichern |
 | **Clips** | alle Clips mit Vorschau: schneiden, abspielen, löschen |
+| **Stats** | gespeicherte Clips, Aufnahmezeit, geschriebene Datenmenge, SSD-Abnutzung |
 | **Settings** | Pufferlänge, Video, Audio, Hotkeys, Ordner, Autostart |
 
 - Fenster schließen beendet die Aufnahme nicht. Sie läuft im Tray weiter (grün = Aufnahme läuft, grau = pausiert oder Fehler).
@@ -53,6 +54,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ## Gut zu wissen
 
 - **Speicherplatz:** Der Puffer liegt auf der Festplatte, nicht im RAM. Bei 20 Mbit/s sind das bis zu ca. 5,2 GB. Er wird beim Beenden gelöscht.
+- **SSD-Abnutzung:** Bei 20 Mbit/s schreibt die App ca. 10 GB pro Stunde, unabhängig von der Pufferlänge. Weniger wird es nur über die Bitrate: Für 720p reichen meist 8 Mbit/s, das halbiert die Menge. Der Tab **Stats** zeigt, wie viel es bisher war; den TBW-Wert der eigenen SSD trägt man unter **Settings** ein.
+- **Stats:** Gezählt wird ab Version 2.1 und nur, was ReplayClip selbst schreibt. Die Daten liegen lokal in `%APPDATA%\ReplayClip\stats.json` (unter 50 KB pro Jahr).
 - **Zwei Tonspuren:** System und Mikrofon sind getrennt. Viele Player und Discord spielen nur die erste Spur ab. Wer Clips direkt teilt, stellt **Tracks** auf `Mixed`.
 - **Clip-Länge:** Ein Clip beginnt am letzten Keyframe und kann daher bis zu 2 Sekunden länger sein. Dafür wird das Video ohne Neukodierung kopiert.
 - **Auflösung:** Der gewählte Wert ist die maximale Bildhöhe. Kleinere Monitore werden nie hochskaliert.

@@ -25,6 +25,7 @@ public sealed class AudioTrack : IDisposable
     private long _oldestChunk;
     private long _openChunk = -1;
     private FileStream? _file;
+    private long _bytesWritten;
     private bool _disposed;
 
     public AudioTrack(string folder, string name, TimeSpan origin)
@@ -35,6 +36,9 @@ public sealed class AudioTrack : IDisposable
     }
 
     public string Name { get; }
+
+    /// <summary>Everything written so far, including what has been deleted since.</summary>
+    public long BytesWritten => Interlocked.Read(ref _bytesWritten);
 
     /// <param name="pcm">Interleaved samples.</param>
     /// <param name="end">Time at which the last sample was captured.</param>
@@ -65,8 +69,10 @@ public sealed class AudioTrack : IDisposable
                 int count = (int)Math.Min(pcm.Length, ChunkBytes - offset);
 
                 FileStream file = OpenForWriting(chunk);
+                long gap = Math.Max(0, offset - file.Position);
                 if (file.Position != offset) file.Position = offset; // Seeking past the end zero-fills.
                 file.Write(pcm[..count]);
+                Interlocked.Add(ref _bytesWritten, gap + count);
 
                 pcm = pcm[count..];
                 _nextFrame += count / BytesPerFrame;

@@ -12,6 +12,8 @@ public enum ControlCommand
     ReloadSettings,
     SuspendHotkeys,
     ResumeHotkeys,
+    GetStats,
+    ReportTrim,
 
     // Handled by the window
     Show,
@@ -21,12 +23,17 @@ public enum ControlCommand
 /// <param name="Seconds">Clip length for <see cref="ControlCommand.SaveClip"/>.</param>
 /// <param name="Paused">New state for <see cref="ControlCommand.SetPaused"/>.</param>
 /// <param name="ClipPath">Clip to edit for <see cref="ControlCommand.Show"/>.</param>
+/// <param name="WrittenBytes">Size of the new clip for <see cref="ControlCommand.ReportTrim"/>.</param>
+/// <param name="FreedBytes">By how much the original got smaller for <see cref="ControlCommand.ReportTrim"/>.</param>
 public sealed record ControlRequest(
-    ControlCommand Command, int Seconds = 0, bool Paused = false, string? ClipPath = null);
+    ControlCommand Command, int Seconds = 0, bool Paused = false, string? ClipPath = null,
+    long WrittenBytes = 0, long FreedBytes = 0);
 
 /// <param name="Error">Null on success.</param>
 /// <param name="ClipPath">The saved clip.</param>
-public sealed record ControlResponse(string? Error = null, string? ClipPath = null, RecorderSnapshot? Status = null);
+/// <param name="Stats">Only in answers to <see cref="ControlCommand.GetStats"/>.</param>
+public sealed record ControlResponse(
+    string? Error = null, string? ClipPath = null, RecorderSnapshot? Status = null, IReadOnlyList<DayStats>? Stats = null);
 
 /// <param name="Detail">Encoder while recording, error text after a failure.</param>
 /// <param name="HotkeyProblem">Hotkeys that belong to another app, if any.</param>

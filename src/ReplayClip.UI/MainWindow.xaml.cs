@@ -15,6 +15,7 @@ public partial class MainWindow : Window, IShell
 {
     private readonly RecordView _recordView;
     private readonly ClipsView _clipsView;
+    private readonly StatsView _statsView;
     private readonly SettingsView _settingsView;
     private readonly DispatcherTimer _announcementTimer = new() { Interval = TimeSpan.FromSeconds(8) };
     private EditorView? _editorView;
@@ -30,6 +31,7 @@ public partial class MainWindow : Window, IShell
 
         _recordView = new RecordView(this);
         _clipsView = new ClipsView(this);
+        _statsView = new StatsView(this);
         _settingsView = new SettingsView(this);
 
         Recorder.Changed += ShowState;
@@ -197,6 +199,7 @@ public partial class MainWindow : Window, IShell
     private void ShowPage()
     {
         if (SettingsTab.IsChecked == true) Page.Content = _settingsView;
+        else if (StatsTab.IsChecked == true) Page.Content = _statsView;
         else if (ClipsTab.IsChecked == true) Page.Content = (object?)_editorView ?? _clipsView;
         else Page.Content = _recordView;
     }

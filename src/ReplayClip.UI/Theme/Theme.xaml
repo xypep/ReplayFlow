@@ -17,6 +17,12 @@
     <SolidColorBrush x:Key="Accent" Color="#1FA64A" />
     <SolidColorBrush x:Key="AccentFill" Color="#1F6B39" />
     <SolidColorBrush x:Key="AccentHover" Color="#268146" />
+    <SolidColorBrush x:Key="AccentBright" Color="#5FE08A" />
+    <!-- Little to much in the calendar -->
+    <SolidColorBrush x:Key="Level1" Color="#1B4A2B" />
+    <SolidColorBrush x:Key="Level2" Color="#1F6B39" />
+    <SolidColorBrush x:Key="Level3" Color="#1FA64A" />
+    <SolidColorBrush x:Key="Level4" Color="#5FE08A" />
     <SolidColorBrush x:Key="Danger" Color="#F0655C" />
     <SolidColorBrush x:Key="Warning" Color="#E5AB35" />
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
@@ -139,7 +145,7 @@
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
                 <Setter Property="Background" Value="{StaticResource AccentFill}" />
-                <Setter Property="Foreground" Value="#5FE08A" />
+                <Setter Property="Foreground" Value="{StaticResource AccentBright}" />
             </Trigger>
         </Style.Triggers>
     </Style>

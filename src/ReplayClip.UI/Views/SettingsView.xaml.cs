@@ -9,6 +9,9 @@ namespace ReplayClip.UI.Views;
 
 public partial class SettingsView : UserControl
 {
+    /// <summary>Usually enough for 720p at 60 FPS.</summary>
+    private const int SmallVideoBitrate = 8;
+
     private readonly IShell _shell;
     private SettingsModel _model = null!; // Set by Reset in the constructor.
     private bool _isApplying;
@@ -36,7 +39,12 @@ public partial class SettingsView : UserControl
     private void ShowState()
     {
         AppSettings settings = _model.ToSettings();
-        Estimate.Text = $"Uses up to {Format.Size(settings.EstimatedBufferBytes)} of disk space.";
+        Estimate.Text = $"Uses up to {Format.Size(settings.EstimatedBufferBytes)} of disk space and writes about " +
+                        $"{Format.Size(settings.EstimatedBytesPerHour)} per hour.";
+        BitrateHint.Visibility = settings.MaxHeight is > 0 and <= 720 && settings.BitrateMbps > SmallVideoBitrate
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        BitrateHint.Text = $"{SmallVideoBitrate} Mbit/s are usually enough for {settings.MaxHeight}p and write far less.";
         ApplyBar.Visibility = IsDirty ? Visibility.Visible : Visibility.Collapsed;
         ApplyBar.IsEnabled = !_isApplying;
         ApplyHint.Text = _isApplying ? "Applying..."

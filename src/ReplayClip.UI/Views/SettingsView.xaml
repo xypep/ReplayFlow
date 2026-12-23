@@ -45,6 +45,10 @@
                             </DockPanel>
                             <Border Style="{StaticResource Divider}" />
                             <TextBlock x:Name="Estimate" Style="{StaticResource Hint}" />
+                            <DockPanel Margin="0,8,0,0" ToolTip="Total amount the maker guarantees, see the data sheet. Used in the Stats tab.">
+                                <c:NumberBox DockPanel.Dock="Right" Value="{Binding SsdRatingTb}" Minimum="1" Maximum="99999" Step="50" />
+                                <TextBlock Text="SSD endurance (TBW)" Style="{StaticResource FieldLabel}" />
+                            </DockPanel>
                         </StackPanel>
                     </Border>
 
@@ -67,6 +71,7 @@
                                 <c:NumberBox DockPanel.Dock="Right" Value="{Binding BitrateMbps}" Minimum="2" Maximum="150" />
                                 <TextBlock Text="Bitrate (Mbit/s)" Style="{StaticResource FieldLabel}" />
                             </DockPanel>
+                            <TextBlock x:Name="BitrateHint" Style="{StaticResource Hint}" Foreground="{StaticResource Warning}" Margin="0,0,0,8" />
                             <DockPanel>
                                 <c:NumberBox DockPanel.Dock="Right" Value="{Binding Monitor}" Minimum="1" Maximum="16" />
                                 <TextBlock Text="Monitor" Style="{StaticResource FieldLabel}" />

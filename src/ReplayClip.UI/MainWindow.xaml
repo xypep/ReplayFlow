@@ -28,6 +28,9 @@
                     <RadioButton x:Name="ClipsTab" Style="{StaticResource Tab}" ToolTip="Clips" Checked="OnTabChecked">
                         <Viewbox><Path Style="{StaticResource Icon}" Data="{StaticResource IconClips}" /></Viewbox>
                     </RadioButton>
+                    <RadioButton x:Name="StatsTab" Style="{StaticResource Tab}" ToolTip="Stats" Checked="OnTabChecked">
+                        <Viewbox><Path Style="{StaticResource Icon}" Data="{StaticResource IconStats}" /></Viewbox>
+                    </RadioButton>
                     <RadioButton x:Name="SettingsTab" Style="{StaticResource Tab}" ToolTip="Settings" Checked="OnTabChecked">
                         <Viewbox><Path Style="{StaticResource Icon}" Data="{StaticResource IconSettings}" /></Viewbox>
                     </RadioButton>

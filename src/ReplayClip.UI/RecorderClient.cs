@@ -39,6 +39,21 @@ public sealed class RecorderClient
         return response;
     }
 
+    public async Task<IReadOnlyList<DayStats>> GetStatsAsync() =>
+        (Status is null ? null : (await SendAsync(new(ControlCommand.GetStats)))?.Stats)
+        ?? UsageStats.Load(UsageStats.DefaultPath).Days;
+
+    /// <summary>The recorder owns the file with the statistics. Only without it, the window writes there itself.</summary>
+    public async Task ReportTrimAsync(long writtenBytes, long freedBytes)
+    {
+        var request = new ControlRequest(ControlCommand.ReportTrim, WrittenBytes: writtenBytes, FreedBytes: freedBytes);
+        if (await SendAsync(request) is not null) return;
+
+        UsageStats stats = UsageStats.Load(UsageStats.DefaultPath);
+        stats.AddTrim(writtenBytes, freedBytes);
+        stats.Save();
+    }
+
     private async Task PollAsync()
     {
         if (_isPolling) return; // A slow answer must not pile up requests.

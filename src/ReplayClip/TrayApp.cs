@@ -21,6 +21,9 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ControlServer _control;
     private readonly SemaphoreSlim _transition = new(1, 1); // Stopping takes a moment; changes must not overlap.
     private readonly System.Windows.Forms.Timer _hotkeyResumeTimer = new() { Interval = 20_000 };
+    // Seldom, because every save writes the whole file. A crash costs at most these minutes of statistics.
+    private readonly System.Windows.Forms.Timer _statsTimer = new() { Interval = 5 * 60_000 };
+    private readonly UsageStats _stats = UsageStats.Load(UsageStats.DefaultPath);
     private readonly Icon _activeIcon = CreateIcon(DarkMenuRenderer.Accent);
     private readonly Icon _idleIcon = CreateIcon(Color.Gray);
     private readonly NotifyIcon _tray;
@@ -61,6 +64,8 @@ internal sealed class TrayApp : ApplicationContext
         _tray.DoubleClick += (_, _) => Program.OpenWindow();
         _tray.BalloonTipClicked += (_, _) => EditNotifiedClip();
         _hotkeyResumeTimer.Tick += (_, _) => ApplyHotkeys();
+        _statsTimer.Tick += (_, _) => _stats.Save();
+        _statsTimer.Start();
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
         ApplyHotkeys();
@@ -91,6 +96,11 @@ internal sealed class TrayApp : ApplicationContext
                 case ControlCommand.ResumeHotkeys:
                     ApplyHotkeys();
                     break;
+                case ControlCommand.GetStats:
+                    return new(Status: CreateSnapshot(), Stats: _stats.Days);
+                case ControlCommand.ReportTrim:
+                    _stats.AddTrim(request.WrittenBytes, request.FreedBytes);
+                    break;
             }
             return new(Status: CreateSnapshot());
         }
@@ -120,6 +130,7 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
+        _buffer.Written += _stats.AddRecording;
         _buffer.StatusChanged += status => _ui.Post(_ => ShowStatus(status), null);
         WarnIfDiskIsTooSmall();
         if (!_paused) _buffer.Start();
@@ -149,9 +160,14 @@ internal sealed class TrayApp : ApplicationContext
             Notify("Recording does not start", status.Detail, ToolTipIcon.Error);
     }
 
-    private Task<string> SaveClipAsync(int seconds) => _buffer is { } buffer
-        ? buffer.SaveClipAsync(TimeSpan.FromSeconds(seconds), _settings.ClipFolder, _settings.SeparateAudioTracks)
-        : throw new ClipException("Nothing has been buffered yet.");
+    private async Task<string> SaveClipAsync(int seconds)
+    {
+        if (_buffer is null) throw new ClipException("Nothing has been buffered yet.");
+        string clip = await _buffer.SaveClipAsync(
+            TimeSpan.FromSeconds(seconds), _settings.ClipFolder, _settings.SeparateAudioTracks);
+        _stats.AddClip(new FileInfo(clip).Length);
+        return clip;
+    }
 
     private async Task SaveClipAndNotifyAsync(int seconds)
     {
@@ -259,6 +275,8 @@ internal sealed class TrayApp : ApplicationContext
         await ControlChannel.SendAsync(ControlChannel.WindowPipe, new(ControlCommand.Close), TimeSpan.FromMilliseconds(500));
         await _control.DisposeAsync();
         if (_buffer is not null) await _buffer.DisposeAsync();
+        _statsTimer.Dispose();
+        _stats.Save();
         _tray.Visible = false;
         _tray.Dispose();
         ExitThread();

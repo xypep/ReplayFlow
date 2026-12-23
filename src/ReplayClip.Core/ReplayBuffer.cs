@@ -28,6 +28,7 @@ public sealed class ReplayBuffer : IAsyncDisposable
     private readonly ClipExporter _exporter;
     private readonly Timer _pruneTimer;
     private int _pendingExports;
+    private long _countedAudioBytes;
     private volatile RecorderStatus _status = new(RecorderState.Stopped);
 
     public ReplayBuffer(AppSettings settings, string ffmpegPath, AudioSourceFactory audioSourceFactory,
@@ -48,6 +49,7 @@ public sealed class ReplayBuffer : IAsyncDisposable
         _recorder.SegmentCompleted += segment =>
         {
             lock (_gate) _ring.Add(segment);
+            CountSegment(segment);
         };
         _recorder.StatusChanged += status =>
         {
@@ -59,6 +61,12 @@ public sealed class ReplayBuffer : IAsyncDisposable
 
     /// <summary>Raised on a worker thread.</summary>
     public event Action<RecorderStatus>? StatusChanged;
+
+    /// <summary>
+    /// Raised on a worker thread with the length of newly recorded video and the number of bytes written to
+    /// the buffer folder, temporary files included.
+    /// </summary>
+    public event Action<TimeSpan, long>? Written;
 
     /// <summary>Length of the longest clip that could be saved right now.</summary>
     public TimeSpan BufferedLength
@@ -114,6 +122,9 @@ public sealed class ReplayBuffer : IAsyncDisposable
                 Directory.CreateDirectory(clipFolder);
                 string path = ClipFiles.UniquePath(clipFolder, $"Clip {timestamp:yyyy-MM-dd HH-mm-ss}");
                 await _exporter.ExportAsync(segments, [.. _tracks.Values], end, separateAudioTracks, path);
+                // The exporter needs a temporary copy of the sound.
+                Written?.Invoke(TimeSpan.Zero,
+                    (long)((end - segments[0].Start).TotalSeconds * AudioTrack.BytesPerSecond) * _tracks.Count);
                 return path;
             }
             finally
@@ -134,6 +145,17 @@ public sealed class ReplayBuffer : IAsyncDisposable
         while (HasPendingExports) await Task.Delay(50); // They still need the buffered files.
         foreach (AudioTrack track in _tracks.Values) track.Dispose();
         DeleteLeftovers();
+    }
+
+    private void CountSegment(VideoSegment segment)
+    {
+        long audioBytes = _tracks.Values.Sum(t => t.BytesWritten);
+        long bytes = audioBytes - _countedAudioBytes;
+        _countedAudioBytes = audioBytes;
+
+        var file = new FileInfo(segment.Path);
+        if (file.Exists) bytes += file.Length;
+        Written?.Invoke(segment.End - segment.Start, bytes);
     }
 
     private bool HasPendingExports

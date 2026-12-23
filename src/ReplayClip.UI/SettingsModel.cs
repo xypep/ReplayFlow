@@ -39,7 +39,7 @@ public sealed class SettingsModel : Observable
     private static readonly int[] DefaultHeights = [0, 1440, 1080, 720, 480];
 
     private readonly AppSettings _original;
-    private int _bufferMinutes, _fps, _bitrateMbps, _monitor;
+    private int _bufferMinutes, _fps, _bitrateMbps, _monitor, _ssdRatingTb;
     private Choice<int> _height;
     private Choice<string?> _microphone;
     private bool _recordSystemAudio, _recordMicrophone, _separateAudioTracks, _autostart;
@@ -52,6 +52,7 @@ public sealed class SettingsModel : Observable
         _fps = settings.Fps;
         _bitrateMbps = settings.BitrateMbps;
         _monitor = settings.MonitorIndex + 1;
+        _ssdRatingTb = settings.SsdRatingTb;
         _recordSystemAudio = settings.RecordSystemAudio;
         _recordMicrophone = settings.RecordMicrophone;
         _separateAudioTracks = settings.SeparateAudioTracks;
@@ -84,6 +85,7 @@ public sealed class SettingsModel : Observable
     public int Fps { get => _fps; set => Set(ref _fps, value); }
     public int BitrateMbps { get => _bitrateMbps; set => Set(ref _bitrateMbps, value); }
     public int Monitor { get => _monitor; set => Set(ref _monitor, value); }
+    public int SsdRatingTb { get => _ssdRatingTb; set => Set(ref _ssdRatingTb, value); }
     public Choice<int> Height { get => _height; set => Set(ref _height, value); }
     public Choice<string?> Microphone { get => _microphone; set => Set(ref _microphone, value); }
     public bool RecordSystemAudio { get => _recordSystemAudio; set => Set(ref _recordSystemAudio, value); }
@@ -100,6 +102,7 @@ public sealed class SettingsModel : Observable
         BitrateMbps = BitrateMbps,
         MonitorIndex = Monitor - 1,
         MaxHeight = Height.Value,
+        SsdRatingTb = SsdRatingTb,
         RecordSystemAudio = RecordSystemAudio,
         RecordMicrophone = RecordMicrophone,
         MicrophoneId = Microphone.Value,
