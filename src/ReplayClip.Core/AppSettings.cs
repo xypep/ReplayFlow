@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ReplayClip.Core;
 
@@ -33,6 +34,9 @@ public sealed record AppSettings
     public string BufferFolder { get; init; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ReplayClip");
 
+    /// <summary>Terabytes the maker of the SSD guarantees (TBW). Only used by the statistics.</summary>
+    public int SsdRatingTb { get; init; } = 600;
+
     // Ctrl+Shift+F8 / F9 / F10. Ctrl+Alt is avoided because it equals AltGr on German keyboards.
     public IReadOnlyList<HotkeySetting> Hotkeys { get; init; } =
         [new(0x30077, 30), new(0x30078, 300), new(0x30079, 1800)];
@@ -50,13 +54,17 @@ public sealed record AppSettings
             other.RecordSystemAudio, other.RecordMicrophone, other.BufferFolder);
 
     /// <summary>Approximate disk usage of a full buffer (video plus uncompressed audio).</summary>
-    public long EstimatedBufferBytes
+    [JsonIgnore]
+    public long EstimatedBufferBytes => EstimatedBytesPerHour * BufferMinutes / 60;
+
+    /// <summary>Approximate amount written to the disk. Does not depend on the length of the buffer.</summary>
+    [JsonIgnore]
+    public long EstimatedBytesPerHour
     {
         get
         {
             int tracks = (RecordSystemAudio ? 1 : 0) + (RecordMicrophone ? 1 : 0);
-            long bytesPerSecond = BitrateMbps * 1_000_000L / 8 + tracks * (long)AudioTrack.BytesPerSecond;
-            return bytesPerSecond * BufferMinutes * 60;
+            return 3600 * (BitrateMbps * 1_000_000L / 8 + tracks * (long)AudioTrack.BytesPerSecond);
         }
     }
 
@@ -89,6 +97,7 @@ public sealed record AppSettings
             MonitorIndex = Math.Clamp(MonitorIndex, 0, 15),
             MaxHeight = MaxHeight <= 0 ? 0 : Math.Clamp(MaxHeight / 2 * 2, 240, 4320), // Encoders need even sizes.
             MicrophoneId = string.IsNullOrWhiteSpace(MicrophoneId) ? null : MicrophoneId,
+            SsdRatingTb = Math.Clamp(SsdRatingTb, 1, 99_999),
             ClipFolder = string.IsNullOrWhiteSpace(ClipFolder) ? defaults.ClipFolder : ClipFolder,
             BufferFolder = string.IsNullOrWhiteSpace(BufferFolder) ? defaults.BufferFolder : BufferFolder,
             Hotkeys = Hotkeys?.Where(h => h is { Seconds: > 0 }).ToList() ?? defaults.Hotkeys,

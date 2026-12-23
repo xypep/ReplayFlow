@@ -99,6 +99,26 @@ public sealed class ReplayBufferTests : IDisposable
         Assert.Empty(Directory.GetFiles(bufferFolder));
     }
 
+    [Fact]
+    public async Task Written_MatchesTheFilesOnDisk()
+    {
+        await using ReplayBuffer buffer = CreateBuffer();
+        long bytes = 0;
+        double seconds = 0;
+        buffer.Written += (length, written) =>
+        {
+            bytes += written;
+            seconds += length.TotalSeconds;
+        };
+        await RecordAsync(buffer, TimeSpan.FromSeconds(6));
+        await buffer.StopAsync();
+
+        long onDisk = new DirectoryInfo(_folder.File("ReplayClipBuffer")).EnumerateFiles().Sum(f => f.Length);
+        // Sound is counted together with the next segment, so the last moment may be missing.
+        Assert.InRange(bytes, onDisk - 2 * AudioTrack.BytesPerSecond, onDisk + 2 * AudioTrack.BytesPerSecond);
+        Assert.InRange(seconds, 5, 10);
+    }
+
     // The broken pipeline comes first, so every test also covers the fallback.
     private ReplayBuffer CreateBuffer(int maxHeight = 0) => new(
         new AppSettings { Fps = 30, BitrateMbps = 2, MaxHeight = maxHeight, BufferFolder = _folder.Path }, "ffmpeg",

@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/ReplayClip.Core/ReplayClip.Core.csproj" />
+    <Project Path="src/ReplayClip.UI/ReplayClip.UI.csproj" />
     <Project Path="src/ReplayClip/ReplayClip.csproj" />
   </Folder>
   <Folder Name="/tests/">

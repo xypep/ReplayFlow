@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 
-namespace ReplayClip;
+namespace ReplayClip.UI;
 
 internal static class Microphones
 {
