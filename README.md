@@ -134,7 +134,7 @@ tests/                 Unit- und End-to-End-Tests (brauchen ffmpeg und ffprobe i
 
 > [!WARNING]
 > - `Replace original` im Editor löscht den weggeschnittenen Teil endgültig. `Save as new clip` behält das Original.
-> - Der Puffer wird beim Beenden gelöscht, ebenso beim Ändern von Video- oder Pufferlängen-Einstellungen. Die App warnt vor dem Anwenden.
+> - Der Puffer wird beim Beenden gelöscht, ebenso beim Ändern der Einstellungen für Video, Pufferlänge, Pufferordner und Audioquellen. Die App warnt vor dem Anwenden.
 
 > [!CAUTION]
 > Aufgenommen wird der **ganze Monitor**, nicht nur das Spiel, dazu standardmäßig System-Audio und Mikrofon. Private Chats, Passwörter und die Stimmen anderer können also in Clips landen. Vor dem Teilen ansehen.
