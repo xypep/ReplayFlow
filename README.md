@@ -29,6 +29,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 - Fenster schließen beendet die Aufnahme nicht. Sie läuft im Tray weiter (grün = Aufnahme läuft, grau = pausiert oder Fehler).
 - Doppelklick auf das Tray-Icon öffnet das Fenster wieder, `Exit` im Tray-Menü beendet alles.
+- `Pause recording` im Tray-Menü hält die Aufnahme an, zum Beispiel wenn du nicht spielst. Dann wird nichts auf die SSD geschrieben, und der bisherige Puffer lässt sich noch speichern.
 - Das Fenster ist ein eigener Prozess. Beim Zocken schließen, dann belegt es keinen RAM.
 
 | Hotkey (Standard) | Speichert |
