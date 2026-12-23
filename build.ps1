@@ -94,13 +94,18 @@ if ($Package) {
     $files = Join-Path $release 'files'
     Publish-App $files
 
+    $version = ([xml](Get-Content (Join-Path $PSScriptRoot 'Directory.Build.props'))).Project.PropertyGroup.Version
+    foreach ($name in 'Replayflow.dll', 'Replayflow.UI.dll') {
+        $built = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $files $name)).Version.ToString(3)
+        if ($built -ne $version) { throw "$name has version $built instead of $version." }
+    }
+
     $zip = Join-Path $release 'Replayflow.zip'
     Compress-Archive (Join-Path $files '*') $zip
     Remove-Item $files -Recurse
     $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
     Set-Content "$zip.sha256" "$hash  Replayflow.zip" -Encoding Ascii
 
-    $version = ([xml](Get-Content (Join-Path $PSScriptRoot 'Directory.Build.props'))).Project.PropertyGroup.Version
     Write-Host "Done: create a release with the tag v$version and attach both files from $release"
     return
 }

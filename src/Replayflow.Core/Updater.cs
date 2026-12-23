@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -43,7 +44,7 @@ public sealed class Updater(string source) : IDisposable
         {
             using JsonDocument release = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             string tag = release.RootElement.GetProperty("tag_name").GetString()!;
-            if (!Version.TryParse(tag.TrimStart('v', 'V'), out Version? version))
+            if (!Version.TryParse(tag.TrimStart('v', 'V'), out Version? version) || version.Build < 0)
                 throw new UpdateException($"The newest release is called \"{tag}\", which is not a version such as v1.2.3.");
             if (version <= current) return null;
 
@@ -86,6 +87,7 @@ public sealed class Updater(string source) : IDisposable
                     throw new UpdateException("The download is damaged. Please try again.");
             }
             await ZipFile.ExtractToDirectoryAsync(zip, folder);
+            CheckVersion(update.Version, folder);
         }
         catch (InvalidDataException)
         {
@@ -136,6 +138,22 @@ public sealed class Updater(string source) : IDisposable
                 ClipFiles.TryDelete(file + ".old");
             }
         }
+    }
+
+    /// <summary>With a wrong tag the app would offer the same update again and again.</summary>
+    private static void CheckVersion(Version expected, string folder)
+    {
+        Version? actual;
+        try
+        {
+            actual = AssemblyName.GetAssemblyName(Path.Combine(folder, "Replayflow.dll")).Version;
+        }
+        catch (Exception e) when (e is IOException or BadImageFormatException)
+        {
+            throw new UpdateException($"{PackageName} does not contain Replayflow.");
+        }
+        if (actual?.ToString(3) != expected.ToString(3))
+            throw new UpdateException($"The release is called {expected}, but contains version {actual?.ToString(3)}. Nothing has been changed.");
     }
 
     internal static Uri ApiAddress(Uri repository)
